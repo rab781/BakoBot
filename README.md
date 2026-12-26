@@ -41,6 +41,9 @@ Skrip mengecek akses ke sumber harga, meminta token dan chat ID admin, mengisi h
 lalu menyalakan bot. Perintah yang sama dipakai untuk memperbarui. Data ada di
 `/opt/bakobot/data`, cadangan di `/opt/bakobot/backups`, pengaturan di `/opt/bakobot/.env`.
 
+Di komputer tanpa IP publik yang memakai Tailscale, alamat web memakai IP Tailscale-nya. Bila
+port 80 sudah dipakai program lain, web dilewati dan bot tetap dipasang.
+
 | Keperluan | Perintah |
 |---|---|
 | Status | `systemctl status bakobot` |

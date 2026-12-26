@@ -19,7 +19,7 @@ command -v apt-get >/dev/null || die "skrip ini hanya untuk Ubuntu/Debian."
 
 say "Memasang paket sistem"
 apt-get update -q
-DEBIAN_FRONTEND=noninteractive apt-get install -yq git curl ca-certificates python3 python3-venv nginx
+DEBIAN_FRONTEND=noninteractive apt-get install -yq git curl ca-certificates iproute2 python3 python3-venv
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' ||
   die "butuh Python 3.10 atau lebih baru. Pakai Ubuntu 22.04 ke atas."
 
@@ -89,12 +89,17 @@ systemctl stop bakobot 2>/dev/null || true
 
 say "Menyiapkan web"
 web_ok=1
-others=$(find /etc/nginx/sites-enabled -mindepth 1 ! -name default ! -name bakobot)
-if [[ ! -e /etc/nginx/sites-available/bakobot && -n $others ]]; then
+others=$(find /etc/nginx/sites-enabled -mindepth 1 ! -name default ! -name bakobot 2>/dev/null || true)
+port80=$(ss -ltnpH 'sport = :80')
+if [[ -n $port80 && $port80 != *nginx* ]]; then
+  echo "Port 80 sudah dipakai program lain, jadi web BakoBot tidak dipasang. Bot tetap jalan."
+  web_ok=0
+elif [[ ! -e /etc/nginx/sites-available/bakobot && -n $others ]]; then
   echo "Server ini sudah punya situs nginx lain, jadi web BakoBot tidak dipasang otomatis."
   echo "Contoh pengaturannya ada di $DIR/deploy/nginx-bakobot.conf."
   web_ok=0
 else
+  DEBIAN_FRONTEND=noninteractive apt-get install -yq nginx
   # Keep an installed copy: certbot may have added HTTPS to it.
   if [[ ! -e /etc/nginx/sites-available/bakobot ]]; then
     install -m 644 "$DIR/deploy/nginx-bakobot.conf" /etc/nginx/sites-available/bakobot
@@ -111,7 +116,12 @@ else
   fi
   if ! grep -q '^WEB_URL=http' "$DIR/.env"; then
     ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
-    if [[ -z $ip || $ip =~ ^(10|127|192\.168|172\.(1[6-9]|2[0-9]|3[01])|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\. ]]; then
+    # A computer without a public address is still reachable over Tailscale.
+    tailnet=$(tailscale ip -4 2>/dev/null | head -n 1 || true)
+    if [[ -n $tailnet ]]; then
+      sed -i "s|^WEB_URL=.*|WEB_URL=http://$tailnet|" "$DIR/.env"
+      echo "Web hanya bisa dibuka dari perangkat di Tailscale Anda atau jaringan yang sama."
+    elif [[ -z $ip || $ip =~ ^(10|127|192\.168|172\.(1[6-9]|2[0-9]|3[01])|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\. ]]; then
       echo "IP publik server tidak terbaca. Isi WEB_URL=http://IP-PUBLIK di $DIR/.env,"
       echo "lalu jalankan: sudo systemctl restart bakobot"
     else

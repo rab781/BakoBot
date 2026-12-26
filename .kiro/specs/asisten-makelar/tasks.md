@@ -1,0 +1,38 @@
+# Task: Asisten Makelar
+
+## Fase 1: Data
+- [ ] 1. Verifikasi sumber (**gerbang**: menentukan task 2–4)
+  - [ ] 1.0 Jalankan scraper dari **mesin tempat bot akan di-deploy**; pastikan tidak dijawab 403
+        (26 Des 2026: server cloud pengembangan ditolak, lihat `design.md`)
+  - [ ] 1.1 Pastikan cara mendapat daftar pasar dan kodenya; tentukan apakah parameter `pasar` bekerja
+  - [ ] 1.2 Cek data tanggal lampau, jam pembaruan, serta aturan akses situs (`robots.txt`)
+  - [ ] 1.3 Cek apakah tersedia harga produsen di samping harga konsumen
+  - [ ] 1.4 Simpan HTML asli ke `tests/fixtures/` dan perbarui `design.md`
+- [ ] 2. Skema baru dan migrasi bertahap dengan backup otomatis _R1.3, R11.3_
+- [ ] 3. Kolektor
+  - [ ] 3.1 Bedakan gagal dan kosong di scraper; dukung parameter pasar _R1.2, R1.4, R1.6_
+  - [ ] 3.2 `services/collector.py`: berurutan, berjeda, coba ulang, ringkasan admin _R1.1, R1.4, R1.5_
+  - [ ] 3.3 Jadwalkan terpisah; broadcast membaca database _R1.1, R2.6_
+- [ ] 4. Skrip pengisian mundur yang bisa dilanjutkan _R1.7_
+
+**Gerbang fase 1:** koleksi berjalan 3 hari berturut-turut tanpa intervensi.
+
+## Fase 2: Tampilan ringkas
+- [ ] 5. `services/analytics.py`: harga terbaru dan perubahan periode _R3.1–R3.4_
+- [ ] 6. Menu, `/cek` berkategori dan berhalaman, `/cari` _R2.1–R2.5, R11.2_
+- [ ] 7. Favorit, broadcast ringkas, dan penanganan rate limit _R7.1–R7.4_
+
+## Fase 3: Analisis
+- [ ] 8. Grafik tren 7/30/90 hari _R4.1–R4.4_
+- [ ] 9. Banding pasar dengan filter; arahkan `/termurah` ke sini _R5.1–R5.3_
+- [ ] 10. `/naikturun` _R6.1, R6.2_
+
+## Fase 4: Alat makelar
+- [ ] 11. Pengaturan daerah jangkauan, ongkos, dan susut _R8.2, R8.3_
+- [ ] 12. `services/opportunity.py` dan `/peluang` _R8.1–R8.7_
+- [ ] 13. Kalkulator `/hitung` _R9.1–R9.3_
+- [ ] 14. Alarm harga _R10.1–R10.3_
+
+**Gerbang fase 4:** minta 2–3 makelar mencoba, lalu bandingkan angka peluang dengan harga nyata.
+
+Setiap task mencakup tesnya sendiri. Ukur waktu respons (R11.1) di akhir fase 2 dan 3.

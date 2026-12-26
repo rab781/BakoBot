@@ -88,9 +88,16 @@ def test_fetch_prices_treats_zero_as_missing(monkeypatch):
     "body", ["<html>", '{"status":"error","data":[]}', '{"status":"success"}', "[]"]
 )
 def test_fetch_prices_rejects_unexpected_answers(monkeypatch, body):
+    monkeypatch.setattr(sp2kp, "UNREADABLE_RETRY_DELAY", 0)
     monkeypatch.setattr(sp2kp, "post_form", lambda *_: body)
     with pytest.raises(ScrapingError):
         sp2kp.fetch_prices("3509", WED, WED - timedelta(days=1))
+
+
+def test_fetch_prices_retries_unreadable_answer(monkeypatch):
+    monkeypatch.setattr(sp2kp, "UNREADABLE_RETRY_DELAY", 0)
+    monkeypatch.setattr(sp2kp, "post_form", MagicMock(side_effect=["", response()]))
+    assert len(sp2kp.fetch_prices("3509", date(2026, 12, 24), WED)) == 1
 
 
 def test_recent_workdays_skips_weekend():

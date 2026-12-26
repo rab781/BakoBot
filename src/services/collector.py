@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -59,7 +60,12 @@ def collect_region(kode_daerah: str, days: list[date]) -> int:
     return saved
 
 
-def collect_all(days: list[date], *, only_missing: bool = False) -> CollectionResult:
+def collect_all(
+    days: list[date],
+    *,
+    only_missing: bool = False,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> CollectionResult:
     """
     Collect all regions sequentially, retrying failed ones once.
 
@@ -77,7 +83,7 @@ def collect_all(days: list[date], *, only_missing: bool = False) -> CollectionRe
         for attempt in range(2):
             result.failed = {}
             in_a_row = 0
-            for kode in pending:
+            for done, kode in enumerate(pending, 1):
                 wanted = days
                 if only_missing:
                     stored = get_collected_dates(kode)
@@ -93,7 +99,10 @@ def collect_all(days: list[date], *, only_missing: bool = False) -> CollectionRe
                         # The source itself is down: do not hammer it.
                         result.aborted = True
                         return result
-                time.sleep(COLLECTION_DELAY)
+                if on_progress:
+                    on_progress(done, len(pending))
+                if wanted:
+                    time.sleep(COLLECTION_DELAY)
             pending = list(result.failed)
             if not pending:
                 break

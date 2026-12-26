@@ -8,11 +8,16 @@ as 0, which means "no data", and an unknown region also answers with zeros.
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 from config.settings import SP2KP_PRICE_ENDPOINT
 from src.scraper.http_client import ScrapingError, post_form
+from src.utils.logger import logger
+
+UNREADABLE_RETRY_DELAY = 2
 
 
 @dataclass(frozen=True)
@@ -27,19 +32,33 @@ class PriceRecord:
     harga: int
 
 
+def _post_json(form: dict[str, str]) -> Any:
+    """Post the form; the source now and then answers 200 without valid JSON."""
+    body = post_form(SP2KP_PRICE_ENDPOINT, form)
+    try:
+        return json.loads(body)
+    except ValueError:
+        logger.warning("SP2KP sent unreadable answer, retrying: %r", body[:120])
+
+    time.sleep(UNREADABLE_RETRY_DELAY)
+    body = post_form(SP2KP_PRICE_ENDPOINT, form)
+    try:
+        return json.loads(body)
+    except ValueError as exc:
+        raise ScrapingError(f"Jawaban SP2KP tidak terbaca: {body[:120]!r}") from exc
+
+
 def fetch_prices(kode_daerah: str, day: date, other_day: date) -> list[PriceRecord]:
     """Fetch prices for two days (the endpoint always compares a pair)."""
-    body = post_form(
-        SP2KP_PRICE_ENDPOINT,
+    payload = _post_json(
         {
             "tanggal": day.isoformat(),
             "tanggal_pembanding": other_day.isoformat(),
             "kode_provinsi": kode_daerah[:2],
             "kode_kab_kota": kode_daerah,
-        },
+        }
     )
     try:
-        payload = json.loads(body)
         if payload["status"] != "success" or not payload["data"]:
             raise ScrapingError("SP2KP tidak mengembalikan daftar komoditas")
         records = []

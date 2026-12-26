@@ -9,6 +9,12 @@ from src.database.operations import init_db
 from src.services.collector import collect_all, recent_workdays
 
 
+def show_progress(done: int, total: int) -> None:
+    """Print progress every ten regions."""
+    if done % 10 == 0 or done == total:
+        print(f"  {done}/{total} daerah", flush=True)
+
+
 def main() -> None:
     """Collect missing prices for the given number of workdays."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -18,7 +24,9 @@ def main() -> None:
         parser.error("--hari harus antara 1 dan 260")
 
     init_db()
-    result = collect_all(recent_workdays(args.hari), only_missing=True)
+    result = collect_all(
+        recent_workdays(args.hari), only_missing=True, on_progress=show_progress
+    )
     print(f"Harga baru/berubah: {result.saved}, daerah gagal: {len(result.failed)}")
     if result.failed:
         raise SystemExit(1)

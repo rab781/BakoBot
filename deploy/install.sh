@@ -11,6 +11,9 @@ say() { printf '\n==> %s\n' "$*"; }
 die() { printf '\nGAGAL: %s\n' "$*" >&2; exit 1; }
 as_bot() { runuser -u "$RUN_USER" -- env HOME="$DIR/data" PYTHONDONTWRITEBYTECODE=1 "$@"; }
 
+# Bash reads scripts as it runs them. The function makes it read all of this first,
+# so an update may safely replace this very file.
+main() {
 [[ $EUID -eq 0 ]] || die "jalankan dengan sudo."
 command -v apt-get >/dev/null || die "skrip ini hanya untuk Ubuntu/Debian."
 
@@ -77,7 +80,7 @@ fi
 chown root:"$RUN_USER" "$DIR/.env"
 chmod 640 "$DIR/.env"
 
-say "Mengisi harga 10 hari kerja terakhir (sekitar 2-5 menit)"
+say "Mengisi harga 10 hari kerja terakhir (sekitar 5 menit)"
 systemctl stop bakobot 2>/dev/null || true
 (cd "$DIR" && as_bot LOG_LEVEL=WARNING "$DIR/venv/bin/python" -m scripts.isi_histori --hari 10) ||
   echo "Sebagian data belum terisi. Bot akan mencoba lagi sesuai jadwal."
@@ -100,3 +103,7 @@ Buka Telegram, kirim /start, pilih daerah, lalu /cek.
 Lihat log  : sudo journalctl -u bakobot -f
 Perbarui   : sudo bash /opt/bakobot/deploy/install.sh
 TEXT
+}
+
+main "$@"
+exit

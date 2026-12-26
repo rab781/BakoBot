@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -29,6 +30,23 @@ SISKAPERBAPO_TABLE_ENDPOINT = os.getenv(
 SCRAPING_TIMEOUT = int(os.getenv("SCRAPING_TIMEOUT", "30"))
 SCRAPING_RETRY_ATTEMPTS = int(os.getenv("SCRAPING_RETRY_ATTEMPTS", "3"))
 
+
+def parse_broadcast_times(value: str) -> list[tuple[int, int]]:
+    """Parse comma-separated HH:MM values into sorted unique (hour, minute)."""
+    times: set[tuple[int, int]] = set()
+    for part in filter(None, (item.strip() for item in value.split(","))):
+        match = re.fullmatch(r"(\d{1,2}):(\d{2})", part)
+        if not match or int(match[1]) > 23 or int(match[2]) > 59:
+            raise ValueError(
+                f"BROADCAST_TIME tidak valid: {part!r}. "
+                "Gunakan format HH:MM, pisahkan dengan koma."
+            )
+        times.add((int(match[1]), int(match[2])))
+    if not times:
+        raise ValueError("BROADCAST_TIME harus berisi minimal satu jam (HH:MM).")
+    return sorted(times)
+
+
 BROADCAST_TIME = os.getenv("BROADCAST_TIME", "08:00, 11:00, 14:00, 17:00").strip()
 BROADCAST_SEND_DELAY = float(os.getenv("BROADCAST_SEND_DELAY", "0.5"))
 TIMEZONE = os.getenv("TIMEZONE", "Asia/Jakarta").strip()
@@ -47,3 +65,4 @@ def validate_required_settings() -> None:
             "TELEGRAM_BOT_TOKEN belum diatur. Copy .env.example ke .env "
             "lalu isi token BotFather."
         )
+    parse_broadcast_times(BROADCAST_TIME)

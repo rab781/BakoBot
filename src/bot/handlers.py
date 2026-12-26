@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import os
+from html import escape
 
 from telegram import Update
 from telegram.constants import ChatAction
@@ -24,6 +24,8 @@ from src.utils.formatters import format_harga_message, split_long_message
 from src.utils.logger import logger
 from src.utils.rate_limiter import RateLimiter
 from src.utils.visualizer import generate_price_chart
+
+MAX_COMMODITY_SUGGESTIONS = 20
 
 rate_limiter = RateLimiter(
     max_requests=USER_COMMAND_RATE_LIMIT, period_seconds=USER_COMMAND_RATE_PERIOD
@@ -105,9 +107,7 @@ async def cek_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
     chat_id = update.effective_chat.id if update.effective_chat else None
     if chat_id is None:
-        await update.message.reply_text(
-            MESSAGES.get("error_occurred", "Terjadi kesalahan")
-        )
+        await update.message.reply_text(MESSAGES["error"])
         return
 
     if rate_limiter.is_limited(str(chat_id)):
@@ -132,7 +132,7 @@ async def cek_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     # Show typing action while scraping
     await context.bot.send_chat_action(chat_id=chat_id, action=ChatAction.TYPING)
 
-    records = scrape_harga(kode_daerah)
+    records = await asyncio.to_thread(scrape_harga, kode_daerah)
     message = format_harga_message(kode_daerah, records)
 
     try:
@@ -170,7 +170,7 @@ async def termurah_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     komoditas = " ".join(context.args).lower()
     if len(komoditas) > 50:
         await update.message.reply_text(
-            "❌ *Nama komoditas terlalu panjang (maksimal 50 karakter).*"
+            "❌ Nama komoditas terlalu panjang (maksimal 50 karakter)."
         )
         return
 
@@ -188,32 +188,48 @@ async def termurah_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
         if not data:
             await loading_msg.edit_text(
-                f"❌ Data untuk komoditas *{komoditas.upper()}* tidak ditemukan.\n"
+                f"❌ Data untuk komoditas <b>{escape(komoditas.upper())}</b> "
+                "tidak ditemukan.\n"
                 "Pastikan ejaannya benar (contoh: beras premium, cabai rawit).",
-                parse_mode="Markdown",
+                parse_mode="HTML",
             )
             return
 
-        chart_path = await asyncio.to_thread(generate_price_chart, komoditas, data)
+        # "beras" matches several commodities; one chart must compare only one.
+        names = sorted({row["komoditas"] for row in data})
+        exact = [name for name in names if name.lower() == komoditas]
+        if len(names) > 1 and not exact:
+            shown = names[:MAX_COMMODITY_SUGGESTIONS]
+            choices = "\n".join(f"/termurah {name.lower()}" for name in shown)
+            hidden = len(names) - len(shown)
+            more = f"\n…dan {hidden} lainnya." if hidden else ""
+            await loading_msg.edit_text(
+                f"🔎 Ada {len(names)} komoditas yang cocok. "
+                f"Kirim salah satu:\n\n{choices}{more}"
+            )
+            return
 
-        if not chart_path or not os.path.exists(chart_path):
+        selected = exact[0] if exact else names[0]
+        data = [row for row in data if row["komoditas"] == selected]
+        chart = await asyncio.to_thread(generate_price_chart, selected, data)
+
+        if not chart:
             await loading_msg.edit_text("❌ Terjadi kesalahan saat me-render grafik.")
             return
 
         # Send photo
-        with open(chart_path, "rb") as photo:
-            await update.message.reply_photo(
-                photo=photo,
-                caption=f"📊 Peta Harga Lintas Daerah: *{komoditas.upper()}*\n\n"
-                f"Menampilkan {len(data)} daerah.",
-                parse_mode="Markdown",
-            )
+        await update.message.reply_photo(
+            photo=chart,
+            caption=f"📊 Peta Harga Lintas Daerah: <b>{escape(selected.upper())}</b>"
+            f"\n\nMenampilkan {len(data)} daerah.",
+            parse_mode="HTML",
+        )
 
         await loading_msg.delete()
 
-    except Exception as e:
-        logger.error("Error in termurah_command: %s", e)
-        await loading_msg.edit_text(MESSAGES["error_occurred"])
+    except Exception:
+        logger.exception("Error in termurah_command")
+        await loading_msg.edit_text(MESSAGES["error"])
 
 
 async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

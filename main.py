@@ -17,6 +17,7 @@ from config.settings import (
     BROADCAST_TIME,
     TELEGRAM_BOT_TOKEN,
     TIMEZONE,
+    parse_broadcast_times,
     validate_required_settings,
 )
 from src.bot.broadcast import broadcast_daily_prices
@@ -49,16 +50,16 @@ async def post_init(app: Application) -> None:
 
     scheduler = AsyncIOScheduler(timezone=TIMEZONE)
 
-    hour, minute = BROADCAST_TIME.split(":")
-    scheduler.add_job(
-        broadcast_daily_prices,
-        "cron",
-        hour=hour,
-        minute=minute,
-        args=[app.bot],
-        id="daily_broadcast",
-        replace_existing=True,
-    )
+    for hour, minute in parse_broadcast_times(BROADCAST_TIME):
+        scheduler.add_job(
+            broadcast_daily_prices,
+            "cron",
+            hour=hour,
+            minute=minute,
+            args=[app.bot],
+            id=f"daily_broadcast_{hour:02d}{minute:02d}",
+            replace_existing=True,
+        )
 
     async def run_backup():
         await asyncio.to_thread(backup_database)

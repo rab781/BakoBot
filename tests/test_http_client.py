@@ -46,5 +46,10 @@ def test_actual_certificate_verification():
     """Verify that a request fails on an invalid certificate.
     untrusted-root.badssl.com has a certificate signed by an untrusted CA.
     """
-    with pytest.raises(requests.exceptions.SSLError):
+    try:
         fetch_url("https://untrusted-root.badssl.com/")
+    except requests.exceptions.SSLError:
+        return
+    except requests.exceptions.ConnectionError as exc:
+        pytest.skip(f"badssl.com unreachable: {exc}")
+    pytest.fail("Certificate from an untrusted CA was accepted")

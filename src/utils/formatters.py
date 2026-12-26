@@ -11,6 +11,7 @@ from config.constants import (
     KOMODITAS_EMOJI_MAP,
     SAFE_TELEGRAM_MESSAGE_LIMIT,
 )
+from src.utils.clock import today_local
 
 
 def get_emoji_for_commodity(name: str) -> str:
@@ -28,7 +29,7 @@ def format_harga_message(
     tanggal: date | None = None,
 ) -> str:
     """Format scraped records into a Telegram message."""
-    selected_date = tanggal or date.today()
+    selected_date = tanggal or today_local()
     daerah_name = DAERAH_LIST.get(kode_daerah, kode_daerah)
     items = list(records)
 

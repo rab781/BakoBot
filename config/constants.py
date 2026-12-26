@@ -46,20 +46,18 @@ MESSAGES = {
         "🌾 Selamat datang di Bot Harga Komoditas Siskaperbapo Jawa Timur!\n\n"
         "Bot ini akan membantu Anda mengecek harga komoditas "
         "berdasarkan daerah pilihan.\n\n"
-        "Untuk tahap awal, gunakan /help untuk melihat command yang tersedia."
+        "Gunakan /help untuk melihat command yang tersedia."
     ),
     "help": (
         "📖 Panduan Bot\n\n"
         "/start - Mulai menggunakan bot\n"
         "/help - Tampilkan bantuan\n"
         "/cek - Cek harga komoditas saat ini\n"
+        "/termurah - Cari harga termurah (misal: /termurah beras premium)\n"
         "/daerah - Pilih atau ganti daerah\n"
-        "/stop - Berhenti menerima update otomatis\n\n"
-        "Catatan: fitur /cek, /daerah, dan /stop akan aktif setelah "
-        "integrasi database dan scraper selesai."
+        "/stop - Berhenti menerima update otomatis"
     ),
     "loading": "⏳ Mengambil data harga komoditas...",
-    "not_implemented": "🚧 Fitur ini sedang disiapkan dan akan segera tersedia.",
     "error": "⚠️ Terjadi kesalahan. Silakan coba lagi nanti.",
 }
 

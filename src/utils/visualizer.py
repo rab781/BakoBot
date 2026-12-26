@@ -1,116 +1,92 @@
 """Data visualization module for price arbitrage."""
 
-import re
+from __future__ import annotations
+
+from io import BytesIO
 from typing import Any
 
-import matplotlib
+from matplotlib.figure import Figure
 
-matplotlib.use("Agg")  # Use non-interactive backend
-import matplotlib.pyplot as plt  # noqa: E402
-import seaborn as sns  # noqa: E402
+from config.constants import DAERAH_LIST
+from src.utils.logger import logger
 
-from config.settings import PROJECT_ROOT  # noqa: E402
-from config.constants import DAERAH_LIST  # noqa: E402
-from src.utils.logger import logger  # noqa: E402
+COLOR_CHEAPEST = "#2ecc71"
+COLOR_MOST_EXPENSIVE = "#e74c3c"
+COLOR_DEFAULT = "#3498db"
 
 
-def generate_price_chart(komoditas: str, data: list[dict[str, Any]]) -> str | None:
+def _bar_color(price: int, min_price: int, max_price: int) -> str:
+    """Highlight the cheapest and most expensive regions."""
+    if price == min_price:
+        return COLOR_CHEAPEST
+    if price == max_price:
+        return COLOR_MOST_EXPENSIVE
+    return COLOR_DEFAULT
+
+
+def generate_price_chart(komoditas: str, data: list[dict[str, Any]]) -> bytes | None:
     """
-    Generate horizontal bar chart for a commodity across regions.
+    Generate horizontal bar chart (PNG) for one commodity across regions.
+
+    Uses matplotlib's Figure directly instead of pyplot: pyplot keeps global
+    state and is not safe to call from worker threads.
 
     Args:
         komoditas: Name of the commodity
-        data: List of dicts with 'kode_daerah' and 'harga_int'
+        data: List of dicts with 'kode_daerah' and 'harga_int', one per region
 
     Returns:
-        Path to the generated image file, or None if failed
+        PNG image bytes, or None if failed
     """
     if not data:
         return None
 
     try:
-        # Prepare data
-        regions = []
-        prices = []
+        items = sorted(data, key=lambda item: item["harga_int"])
+        # Keep the "Kab."/"Kota" prefix: Malang, Madiun, Kediri, etc. have both.
+        regions = [
+            DAERAH_LIST.get(item["kode_daerah"], item["kode_daerah"]) for item in items
+        ]
+        prices = [item["harga_int"] for item in items]
+        min_price, max_price = prices[0], prices[-1]
 
-        # Sort data highest to lowest so the cheapest is at the bottom
-        # In matplotlib barh, the first item is at the bottom.
-        # We want cheapest at the top, so we sort highest to lowest
-        data_sorted = sorted(data, key=lambda x: x["harga_int"], reverse=True)
+        fig = Figure(figsize=(10, max(4, len(regions) * 0.3 + 2)))
+        ax = fig.subplots()
+        ax.barh(
+            range(len(prices)),
+            prices,
+            color=[_bar_color(price, min_price, max_price) for price in prices],
+        )
+        ax.set_yticks(range(len(regions)), labels=regions)
+        ax.invert_yaxis()  # Cheapest at the top
+        ax.set_axisbelow(True)
+        ax.grid(axis="x", color="#cccccc")
+        ax.spines[["top", "right"]].set_visible(False)
 
-        for item in data_sorted:
-            # Get full region name from constants, fallback to kode_daerah
-            full_name = (
-                DAERAH_LIST.get(item["kode_daerah"], item["kode_daerah"])
-                .replace("Kab. ", "")
-                .replace("Kota ", "")
-            )
-            regions.append(full_name)
-            prices.append(item["harga_int"])
-
-        # Create figure
-        # Height depends on number of regions (max 38)
-        fig_height = max(8, len(regions) * 0.3)
-        plt.figure(figsize=(10, fig_height))
-
-        # Set style
-        sns.set_theme(style="whitegrid")
-
-        # Determine colors: cheapest is green, most expensive is red, rest is blue
-        colors = []
-        min_price = min(prices)
-        max_price = max(prices)
-
-        for p in prices:
-            if p == min_price:
-                colors.append("#2ecc71")  # Emerald green
-            elif p == max_price:
-                colors.append("#e74c3c")  # Alizarin red
-            else:
-                colors.append("#3498db")  # Peter river blue
-
-        # Create horizontal bar chart
-        ax = sns.barplot(x=prices, y=regions, palette=colors)
-
-        # Customize chart
-        plt.title(
-            f"Peta Harga Lintas Daerah\\n{komoditas.upper()}",
+        ax.set_title(
+            f"Peta Harga Lintas Daerah\n{komoditas.upper()}",
             fontsize=16,
             pad=20,
             fontweight="bold",
         )
-        plt.xlabel("Harga (Rp)", fontsize=12)
-        plt.ylabel("Daerah", fontsize=12)
+        ax.set_xlabel("Harga (Rp)", fontsize=12)
+        ax.set_ylabel("Daerah", fontsize=12)
 
-        # Add value labels to bars
-        for i, p in enumerate(prices):
+        for index, price in enumerate(prices):
             ax.text(
-                p + (max_price * 0.01),
-                i,
-                f"Rp {p:,}".replace(",", "."),
+                price + max_price * 0.01,
+                index,
+                f"Rp {price:,}".replace(",", "."),
                 va="center",
                 fontsize=9,
             )
+        ax.set_xlim(0, max_price * 1.15)
 
-        # Add padding to x-axis to fit the labels
-        plt.xlim(0, max_price * 1.15)
+        buffer = BytesIO()
+        fig.savefig(buffer, format="png", dpi=150, bbox_inches="tight")
+        logger.info("Generated chart for %s (%s regions)", komoditas, len(regions))
+        return buffer.getvalue()
 
-        plt.tight_layout()
-
-        # Save figure
-        temp_dir = PROJECT_ROOT / "data" / "temp"
-        temp_dir.mkdir(parents=True, exist_ok=True)
-
-        # Sanitize komoditas name to prevent path traversal
-        safe_komoditas = re.sub(r"[^a-z0-9_]", "_", komoditas.lower())
-        file_path = temp_dir / f"chart_{safe_komoditas}.png"
-
-        plt.savefig(file_path, dpi=150, bbox_inches="tight")
-        plt.close()
-
-        logger.info("Successfully generated chart for %s at %s", komoditas, file_path)
-        return str(file_path)
-
-    except Exception as e:
-        logger.error("Failed to generate price chart: %s", e)
+    except Exception:
+        logger.exception("Failed to generate price chart")
         return None

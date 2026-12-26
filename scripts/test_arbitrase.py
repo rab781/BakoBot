@@ -1,8 +1,8 @@
 """Script to populate database for arbitrage testing."""
 
 import asyncio
-from datetime import date
 from src.scraper.siskaperbapo import scrape_harga
+from src.utils.clock import today_local
 from src.database.operations import save_price_history
 
 # 5 daerah sampel
@@ -10,7 +10,7 @@ DAERAH_TEST = ["jemberkab", "surabayakota", "malangkota", "banyuwangikab", "situ
 
 async def main():
     print("Mulai mengambil sampel data dari 5 daerah untuk testing...")
-    today = date.today()
+    today = today_local()
     tanggal_str = today.strftime("%Y-%m-%d")
     
     for daerah in DAERAH_TEST:

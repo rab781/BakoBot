@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from datetime import date
 from typing import Any
 
 from telegram import Bot
@@ -18,6 +17,7 @@ from src.database.operations import (
     save_price_history_batch,
 )
 from src.scraper.siskaperbapo import scrape_harga
+from src.utils.clock import today_local
 from src.utils.formatters import format_harga_message, split_long_message
 from src.utils.logger import logger
 
@@ -45,7 +45,11 @@ async def send_price_message(
             await bot.send_message(chat_id=chat_id, text=chunk)
             await asyncio.sleep(BROADCAST_SEND_DELAY)
         return True
-    except (Forbidden, BadRequest):
+    except (Forbidden, BadRequest) as exc:
+        # BadRequest also covers problems with our own message, not just dead chats.
+        if isinstance(exc, BadRequest) and "chat not found" not in str(exc).lower():
+            logger.exception("Message rejected for chat_id=%s", chat_id)
+            return False
         logger.warning("User chat_id=%s unavailable; unsubscribing", chat_id)
         set_subscription_status(chat_id, False)
         return False
@@ -58,7 +62,7 @@ async def broadcast_daily_prices(bot: Bot) -> dict[str, int]:
     """Broadcast latest prices to all subscribed users."""
     users = get_all_subscribed_users()
     grouped_users = group_users_by_region(users)
-    today = date.today()
+    today = today_local()
 
     total_users = len(users)
     success_count = 0

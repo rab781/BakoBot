@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import shutil
+import sqlite3
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -19,7 +20,12 @@ def backup_database() -> Path | None:
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     backup_path = BACKUP_DIR / f"botbako_{timestamp}.db"
-    shutil.copy2(DATABASE_FULL_PATH, backup_path)
+    # A plain file copy misses rows still in the -wal file; the backup API does not.
+    with (
+        closing(sqlite3.connect(DATABASE_FULL_PATH, timeout=30)) as source,
+        closing(sqlite3.connect(backup_path)) as target,
+    ):
+        source.backup(target)
     logger.info("Database backup created: %s", backup_path)
     cleanup_old_backups()
     return backup_path

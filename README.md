@@ -10,10 +10,11 @@ Bot Telegram untuk mengambil dan mengirimkan informasi harga komoditas dari Sisk
 4. Isi `TELEGRAM_BOT_TOKEN` dari BotFather.
 5. Jalankan bot dengan `python main.py`.
 
-## Command Bot Rencana
+## Command Bot
 
 - `/start` untuk mulai dan memilih daerah.
 - `/help` untuk bantuan.
 - `/cek` untuk cek harga saat ini.
+- `/termurah <komoditas>` untuk membandingkan harga antar daerah.
 - `/daerah` untuk mengganti daerah.
 - `/stop` untuk berhenti berlangganan.

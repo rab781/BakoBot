@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -11,13 +13,18 @@ from config.settings import DATABASE_FULL_PATH
 from src.utils.logger import logger
 
 
-def get_connection() -> sqlite3.Connection:
-    """Create SQLite connection with row access by column name."""
+@contextmanager
+def get_connection() -> Iterator[sqlite3.Connection]:
+    """Yield a connection; commit on success, roll back on error, always close."""
     Path(DATABASE_FULL_PATH).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DATABASE_FULL_PATH, timeout=30)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    return conn
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db() -> None:
@@ -160,7 +167,12 @@ def save_price_history_batch(records: list[tuple[str, str, str, int]]) -> None:
 
 
 def get_latest_prices_for_commodity(komoditas: str) -> list[dict[str, Any]]:
-    """Get the latest prices for a specific commodity across all regions."""
+    """
+    Get the latest prices for matching commodities across all regions.
+
+    Broadcasts run several times a day, so only the newest row for each
+    region and commodity is returned.
+    """
     # Sanitize wildcards to prevent malicious matching
     sanitized_komoditas = (
         komoditas.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -183,7 +195,12 @@ def get_latest_prices_for_commodity(komoditas: str) -> list[dict[str, Any]]:
             """
             SELECT kode_daerah, komoditas, harga_int
             FROM price_history
-            WHERE komoditas LIKE ? ESCAPE '\\' AND tanggal = ?
+            WHERE id IN (
+                SELECT MAX(id)
+                FROM price_history
+                WHERE komoditas LIKE ? ESCAPE '\\' AND tanggal = ?
+                GROUP BY kode_daerah, komoditas
+            )
             ORDER BY harga_int ASC
             """,
             (f"%{sanitized_komoditas}%", max_date),

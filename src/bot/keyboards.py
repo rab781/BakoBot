@@ -7,6 +7,7 @@ from typing import Any
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from config.regions import PROVINCES, REGIONS
+from src.services.analytics import PriceChange
 from src.services.preferences import Preferences
 
 PRICE_TYPES = {"eceran": "Eceran", "grosir": "Grosir", "produsen": "Produsen"}
@@ -140,3 +141,50 @@ def build_settings_keyboard(prefs: Preferences) -> InlineKeyboardMarkup:
             [InlineKeyboardButton("🔄 Lihat peluang", callback_data="pel:bi")],
         ]
     )
+
+
+def build_alert_keyboard(alerts: list[dict[str, Any]]) -> InlineKeyboardMarkup:
+    """Build delete buttons per alert and buttons to add one."""
+    delete = [
+        InlineKeyboardButton(f"🗑 {number}", callback_data=f"al:hapus:{alert['id']}")
+        for number, alert in enumerate(alerts, 1)
+    ]
+    add = [
+        InlineKeyboardButton(f"➕ {label}", callback_data=f"al:baru:{jenis}")
+        for jenis, label in PRICE_TYPES.items()
+    ]
+    return InlineKeyboardMarkup([*_grid(delete, 5), add])
+
+
+_ALERT_BACK = [InlineKeyboardButton("« Daftar alarm", callback_data="al:daftar")]
+
+
+def build_alert_commodity_keyboard(changes: list[PriceChange]) -> InlineKeyboardMarkup:
+    """Build commodity buttons for a new alert."""
+    buttons = [
+        InlineKeyboardButton(
+            change.komoditas,
+            callback_data=f"al:kom:{change.commodity_id}:{change.kode_daerah}",
+        )
+        for change in changes
+    ]
+    return InlineKeyboardMarkup([*_grid(buttons), _ALERT_BACK])
+
+
+def build_alert_limit_keyboard(
+    price: dict[str, Any], choices: list[tuple[str, int, int]]
+) -> InlineKeyboardMarkup:
+    """Build one button per suggested limit."""
+    rows = []
+    for arah, percent, limit in choices:
+        sign = "🔺 naik ke" if arah == "atas" else "🔻 turun ke"
+        amount = f"{limit:,}".replace(",", ".")
+        data = f"al:set:{price['commodity_id']}:{price['kode_daerah']}:{arah}:{limit}"
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    f"{sign} Rp {amount} (±{percent}%)", callback_data=data
+                )
+            ]
+        )
+    return InlineKeyboardMarkup([*rows, _ALERT_BACK])

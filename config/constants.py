@@ -15,6 +15,7 @@ MESSAGES = {
         "/termurah - Bandingkan harga antar daerah (misal: /termurah bawang merah)\n"
         "/peluang - Cari daerah beli dan jual yang untung\n"
         "/atur - Atur ongkos, susut, dan jangkauan untuk /peluang\n"
+        "/alarm - Beri tahu kalau harga mencapai batas Anda\n"
         "/daerah - Pilih atau ganti daerah\n"
         "/stop - Berhenti menerima update otomatis"
     ),

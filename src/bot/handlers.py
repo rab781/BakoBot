@@ -46,7 +46,7 @@ from src.services.preferences import (
     MAX_ONGKOS,
     MAX_SUSUT,
     load_preferences,
-    parse_ongkos,
+    parse_rupiah,
     parse_susut,
 )
 from src.utils.formatters import (
@@ -68,7 +68,7 @@ rate_limiter = RateLimiter(
 )
 
 
-def _user_region(chat_id: int) -> str:
+def user_region(chat_id: int) -> str:
     """Return the user's region code, or an empty string if none is valid."""
     user = get_user_by_chat_id(chat_id)
     kode = str(user["kode_daerah"]) if user else ""
@@ -225,7 +225,7 @@ async def cek_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         text = MESSAGES["no_data"].format(daerah=REGIONS[kode])
     else:
         text = format_no_bi_data(kode, jenis)
-    await _edit(query, text, build_cek_keyboard(int(period), jenis))
+    await edit_message(query, text, build_cek_keyboard(int(period), jenis))
 
 
 async def termurah_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -340,7 +340,9 @@ async def _send_comparison(
         await context.bot.send_photo(chat_id=chat_id, photo=chart, caption=title)
 
 
-async def _edit(query: CallbackQuery, text: str, markup: InlineKeyboardMarkup) -> None:
+async def edit_message(
+    query: CallbackQuery, text: str, markup: InlineKeyboardMarkup
+) -> None:
     """Edit a message; tapping the active button changes nothing and is fine."""
     try:
         await query.edit_message_text(text, reply_markup=markup)
@@ -366,7 +368,7 @@ async def peluang_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await update.message.reply_text(MESSAGES["rate_limit"])
         return
 
-    kode = _user_region(chat_id)
+    kode = user_region(chat_id)
     if not kode:
         await update.message.reply_text(MESSAGES["no_region"])
         return
@@ -385,12 +387,12 @@ async def peluang_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     chat_id = update.effective_chat.id
     mode = (query.data or "").removeprefix("pel:")
-    kode = _user_region(chat_id)
+    kode = user_region(chat_id)
     if mode not in MODES or not kode:
         await query.edit_message_text(MENU_EXPIRED)
         return
     text = await _opportunity_text(chat_id, kode, mode)
-    await _edit(query, text, build_opportunity_keyboard(mode))
+    await edit_message(query, text, build_opportunity_keyboard(mode))
 
 
 async def atur_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -398,14 +400,14 @@ async def atur_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     if not update.message or not update.effective_chat:
         return
     chat_id = update.effective_chat.id
-    kode = _user_region(chat_id)
+    kode = user_region(chat_id)
     if not kode:
         await update.message.reply_text(MESSAGES["no_region"])
         return
 
     if context.args:
         name, value = context.args[0].lower(), " ".join(context.args[1:])
-        ongkos = parse_ongkos(value) if name == "ongkos" else None
+        ongkos = parse_rupiah(value) if name == "ongkos" else None
         susut = parse_susut(value) if name == "susut" else None
         if ongkos is None and susut is None:
             await update.message.reply_text(
@@ -428,7 +430,7 @@ async def atur_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     if not query or not update.effective_chat:
         return
     chat_id = update.effective_chat.id
-    kode = _user_region(chat_id)
+    kode = user_region(chat_id)
     action, _, value = (query.data or "").removeprefix("atur:").partition(":")
     if not kode:
         await query.answer()
@@ -448,7 +450,9 @@ async def atur_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     await query.answer()
 
     prefs = load_preferences(chat_id, kode)
-    await _edit(query, format_settings_message(prefs), build_settings_keyboard(prefs))
+    await edit_message(
+        query, format_settings_message(prefs), build_settings_keyboard(prefs)
+    )
 
 
 async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -459,7 +463,8 @@ async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     set_subscription_status(update.effective_chat.id, False)
     await update.message.reply_text(
         "✅ Anda berhenti berlangganan update otomatis.\n"
-        "Gunakan /start kapan saja untuk berlangganan kembali."
+        "Gunakan /start kapan saja untuk berlangganan kembali.\n"
+        "Alarm harga tetap aktif. Hapus lewat /alarm."
     )
 
 

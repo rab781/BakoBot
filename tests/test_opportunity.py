@@ -139,8 +139,8 @@ def test_ranks_at_most_five_by_percentage(db):
     [("1500", 1500), ("1.500", 1500), ("Rp 1.500", 1500), ("0", 0)]
     + [(bad, None) for bad in ("", "-5", "1,5", "abc", "9999999", "1.50", "²")],
 )
-def test_parse_ongkos(text, expected):
-    assert preferences.parse_ongkos(text) == expected
+def test_parse_rupiah(text, expected):
+    assert preferences.parse_rupiah(text) == expected
 
 
 @pytest.mark.parametrize(

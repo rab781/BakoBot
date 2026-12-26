@@ -37,8 +37,8 @@ def load_preferences(chat_id: int, kode_daerah: str) -> Preferences:
     )
 
 
-def parse_ongkos(text: str) -> int | None:
-    """Parse rupiah such as "1500", "1.500" or "Rp 1.500"."""
+def parse_rupiah(text: str) -> int | None:
+    """Parse an amount such as "1500", "1.500" or "Rp 1.500"."""
     match = re.fullmatch(r"(?:rp)?\s*(\d{1,3}(?:\.\d{3})+|\d{1,7})", text.lower())
     if not match:
         return None

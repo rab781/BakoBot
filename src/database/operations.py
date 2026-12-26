@@ -30,7 +30,7 @@ def get_connection() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def init_db() -> None:
@@ -104,6 +104,20 @@ def init_db() -> None:
                 ongkos INTEGER,
                 susut_persen REAL,
                 provinsi TEXT
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS alerts (
+                id INTEGER PRIMARY KEY,
+                chat_id INTEGER NOT NULL,
+                commodity_id INTEGER NOT NULL,
+                kode_daerah TEXT NOT NULL,
+                arah TEXT NOT NULL CHECK (arah IN ('atas', 'bawah')),
+                batas INTEGER NOT NULL CHECK (batas > 0),
+                sudah_terkirim INTEGER NOT NULL DEFAULT 0,
+                UNIQUE (chat_id, commodity_id, kode_daerah, arah, batas)
             )
             """
         )
@@ -344,6 +358,98 @@ def update_user_settings(
             """,
             (chat_id, ongkos, susut_persen, provinsi),
         )
+
+
+def get_latest_price(
+    commodity_id: int, kode_daerah: str, since: str
+) -> dict[str, Any] | None:
+    """Get the newest price of a commodity in a region since a date."""
+    with get_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT p.commodity_id, c.nama AS komoditas, c.satuan, c.jenis,
+                   p.kode_daerah, p.tanggal, p.harga
+            FROM prices p JOIN commodities c ON c.id = p.commodity_id
+            WHERE p.commodity_id = ? AND p.kode_daerah = ? AND p.tanggal >= ?
+            ORDER BY p.tanggal DESC LIMIT 1
+            """,
+            (commodity_id, kode_daerah, since),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def add_alert(
+    chat_id: int,
+    commodity_id: int,
+    kode_daerah: str,
+    arah: str,
+    batas: int,
+    sudah_terkirim: bool,
+    maximum: int,
+) -> str:
+    """Store an alert. Returns "baru", "ada" (duplicate) or "penuh"."""
+    values = (chat_id, commodity_id, kode_daerah, arah, batas)
+    with get_connection() as conn:
+        if conn.execute(
+            """
+            SELECT 1 FROM alerts WHERE chat_id = ? AND commodity_id = ?
+            AND kode_daerah = ? AND arah = ? AND batas = ?
+            """,
+            values,
+        ).fetchone():
+            return "ada"
+        cursor = conn.execute(
+            """
+            INSERT INTO alerts (
+                chat_id, commodity_id, kode_daerah, arah, batas, sudah_terkirim
+            )
+            SELECT ?, ?, ?, ?, ?, ?
+            WHERE (SELECT COUNT(*) FROM alerts WHERE chat_id = ?) < ?
+            """,
+            (*values, int(sudah_terkirim), chat_id, maximum),
+        )
+        return "baru" if cursor.rowcount == 1 else "penuh"
+
+
+def get_alerts(since: str, chat_id: int | None = None) -> list[dict[str, Any]]:
+    """Get alerts with their newest price since a date (None when missing)."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT a.*, c.nama AS komoditas, c.satuan, c.jenis, p.tanggal, p.harga
+            FROM alerts a
+            JOIN commodities c ON c.id = a.commodity_id
+            LEFT JOIN prices p ON p.commodity_id = a.commodity_id
+                AND p.kode_daerah = a.kode_daerah
+                AND p.tanggal = (
+                    SELECT MAX(tanggal) FROM prices
+                    WHERE commodity_id = a.commodity_id
+                    AND kode_daerah = a.kode_daerah AND tanggal >= :since
+                )
+            WHERE :chat_id IS NULL OR a.chat_id = :chat_id
+            ORDER BY a.id
+            """,
+            {"since": since, "chat_id": chat_id},
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_alerts(alert_ids: list[int], sudah_terkirim: bool) -> None:
+    """Mark alerts as sent, or arm them again."""
+    with get_connection() as conn:
+        conn.executemany(
+            "UPDATE alerts SET sudah_terkirim = ? WHERE id = ?",
+            [(int(sudah_terkirim), alert_id) for alert_id in alert_ids],
+        )
+
+
+def delete_alert(chat_id: int, alert_id: int) -> bool:
+    """Delete an alert, only if it belongs to this chat."""
+    with get_connection() as conn:
+        cursor = conn.execute(
+            "DELETE FROM alerts WHERE id = ? AND chat_id = ?", (alert_id, chat_id)
+        )
+        return cursor.rowcount == 1
 
 
 def get_commodities(jenis: str = "eceran") -> list[dict[str, Any]]:

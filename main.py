@@ -21,6 +21,7 @@ from config.settings import (
     parse_times,
     validate_required_settings,
 )
+from src.bot.alert_handlers import alarm_callback, alarm_command
 from src.bot.broadcast import (
     broadcast_daily_prices,
     collect_prices,
@@ -58,6 +59,7 @@ async def post_init(app: Application) -> None:
         BotCommand("termurah", "Bandingkan harga antar daerah"),
         BotCommand("peluang", "Cari daerah beli dan jual yang untung"),
         BotCommand("atur", "Atur ongkos, susut, dan jangkauan"),
+        BotCommand("alarm", "Beri tahu kalau harga mencapai batas"),
         BotCommand("daerah", "Pilih atau ganti daerah"),
         BotCommand("stop", "Berhenti menerima update otomatis"),
     ]
@@ -118,6 +120,7 @@ def build_application() -> Application:
     app.add_handler(CommandHandler("termurah", termurah_command))
     app.add_handler(CommandHandler("peluang", peluang_command))
     app.add_handler(CommandHandler("atur", atur_command))
+    app.add_handler(CommandHandler("alarm", alarm_command))
     app.add_handler(CommandHandler("daerah", daerah_command))
     app.add_handler(CommandHandler("stop", stop_command))
     app.add_handler(CallbackQueryHandler(province_callback, pattern="^prov:"))
@@ -126,6 +129,7 @@ def build_application() -> Application:
     app.add_handler(CallbackQueryHandler(price_type_callback, pattern="^jns:"))
     app.add_handler(CallbackQueryHandler(peluang_callback, pattern="^pel:"))
     app.add_handler(CallbackQueryHandler(atur_callback, pattern="^atur:"))
+    app.add_handler(CallbackQueryHandler(alarm_callback, pattern="^al:"))
     app.add_handler(CallbackQueryHandler(commodity_callback, pattern="^kom:"))
 
     app.add_error_handler(error_handler)

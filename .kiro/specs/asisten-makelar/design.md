@@ -13,6 +13,10 @@
 >   `commodities.jenis` memisahkan eceran, grosir, dan produsen, dan tiap jenis punya id
 >   komoditas sendiri, jadi perbandingan tidak mungkin tercampur. Kalkulator web memakai
 >   produsen sebagai harga beli dan grosir sebagai harga jual (sama-sama BI).
+> - Alarm (`services/alerts.py`) diperiksa setelah tiap putaran koleksi terhadap harga
+>   terbaru (maksimal 14 hari). Ditandai terkirim hanya bila pengiriman berhasil, dan aktif
+>   lagi setelah harga melewati batas kembali. Bila batas sudah tercapai saat dibuat, alarm
+>   menunggu lintasan berikutnya. `/stop` tidak mematikan alarm.
 > - Web statis lewat nginx: bot menulis `public/harga.json` (30 tanggal terakhir) secara
 >   atomik setelah koleksi. Tidak ada server aplikasi, jadi web tidak menyentuh database.
 > - Kode Siskaperbapo (`siskaperbapo.py`, `parser.py`, `url_builder.py`) disimpan tetapi

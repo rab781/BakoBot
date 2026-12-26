@@ -18,8 +18,10 @@ from src.database.operations import (
     get_all_subscribed_users,
     set_subscription_status,
     get_broadcast_fingerprint,
+    mark_alerts,
     set_broadcast_fingerprint,
 )
+from src.services.alerts import due_alerts
 from src.services.analytics import region_changes
 from src.services.collector import (
     RECENT_WORKDAYS,
@@ -29,7 +31,11 @@ from src.services.collector import (
     recent_workdays,
 )
 from src.services.web_export import export_web_data
-from src.utils.formatters import format_harga_message, split_long_message
+from src.utils.formatters import (
+    format_alert_message,
+    format_harga_message,
+    split_long_message,
+)
 from src.utils.logger import logger
 
 
@@ -136,6 +142,17 @@ def format_collection_failure(result: CollectionResult) -> str:
     )
 
 
+async def send_alerts(bot: Bot) -> int:
+    """Send alerts that became true; unsent ones are tried again next time."""
+    sent = 0
+    for chat_id, alerts in (await asyncio.to_thread(due_alerts)).items():
+        if await send_price_message(bot, chat_id, format_alert_message(alerts)):
+            mark_alerts([alert["id"] for alert in alerts], True)
+            sent += len(alerts)
+    logger.info("Price alerts sent: %s", sent)
+    return sent
+
+
 async def refresh_web_data() -> None:
     """Rewrite the web data; a failure here must not stop the bot."""
     try:
@@ -156,4 +173,8 @@ async def collect_prices(
         if result.failed:
             await notify_admin(bot, format_collection_failure(result))
         results.append(result)
+    try:
+        await send_alerts(bot)
+    except Exception:
+        logger.exception("Failed to process price alerts")
     return results

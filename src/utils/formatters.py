@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from statistics import median
+from typing import Any
 
 from config.constants import (
     DATA_SOURCES,
@@ -15,6 +16,7 @@ from config.constants import (
 from config.bi_regions import BI_REGIONS
 from config.regions import PROVINCES, REGIONS
 from config.settings import WEB_URL
+from src.services.alerts import MAX_ALERTS
 from src.services.analytics import PriceChange, is_outlier
 from src.services.opportunity import MODES, OpportunityResult
 from src.services.preferences import Preferences
@@ -218,6 +220,98 @@ def format_opportunity_message(
         ]
     lines.append(f"Sumber: {DATA_SOURCES[buy]}")
     return "\n".join(lines).replace("\n\n\n", "\n\n")
+
+
+def _alert_name(alert: dict[str, Any]) -> str:
+    return (
+        f"{get_emoji_for_commodity(alert['komoditas'])} {alert['komoditas']} "
+        f"{alert['jenis']}, {REGIONS[alert['kode_daerah']]}"
+    )
+
+
+def _alert_rule(arah: str, batas: int) -> str:
+    if arah == "atas":
+        return f"🔺 {format_rupiah(batas)} atau lebih"
+    return f"🔻 {format_rupiah(batas)} atau kurang"
+
+
+def format_alert_list(alerts: list[dict[str, Any]]) -> str:
+    """List a user's alerts with current prices."""
+    if not alerts:
+        return (
+            "🔔 Belum ada alarm.\n\n"
+            "Pilih jenis harga di bawah, atau ketik misalnya:\n"
+            "/alarm cabai rawit merah di atas 70000"
+        )
+    lines = [f"🔔 Alarm Anda ({len(alerts)} dari maksimal {MAX_ALERTS})", ""]
+    for number, alert in enumerate(alerts, 1):
+        now = "belum ada harga terbaru"
+        if alert["harga"] is not None:
+            now = (
+                f"sekarang {format_rupiah(alert['harga'])} "
+                f"(data {format_date(alert['tanggal'])})"
+            )
+        lines += [
+            f"{number}. {_alert_name(alert)}",
+            f"      {_alert_rule(alert['arah'], alert['batas'])}",
+            f"      {now}",
+        ]
+    lines += ["", "Alarm baru memakai daerah Anda sekarang (ganti lewat /daerah)."]
+    return "\n".join(lines)
+
+
+def format_alert_choice(price: dict[str, Any]) -> str:
+    """Ask at which price the user wants to be told."""
+    return (
+        f"{_alert_name(price)}\n"
+        f"Harga sekarang {format_rupiah(price['harga'])}/{price['satuan']} "
+        f"(data {format_date(price['tanggal'])})\n\n"
+        "Beri tahu saya kalau harganya:\n"
+        f"(angka lain: /alarm {price['jenis']} {price['komoditas'].lower()} "
+        "di atas <harga>)"
+    )
+
+
+def format_alert_status(
+    status: str,
+    price: dict[str, Any] | None,
+    kode_daerah: str,
+    arah: str,
+    batas: int,
+) -> str:
+    """Explain the result of creating an alert."""
+    if not price:
+        return (
+            "❌ Tidak ada harga terbaru untuk komoditas itu di "
+            f"{REGIONS[kode_daerah]}, jadi alarmnya tidak akan berbunyi."
+        )
+    if status == "penuh":
+        return f"❌ Sudah ada {MAX_ALERTS} alarm. Hapus salah satu dulu lewat /alarm."
+    if status == "ada":
+        return "Alarm itu sudah ada."
+    text = f"✅ Alarm disimpan: {_alert_name(price)}, {_alert_rule(arah, batas)}."
+    if status == "terpenuhi":
+        text += (
+            f"\nHarga sekarang {format_rupiah(price['harga'])} sudah memenuhi batas "
+            "itu, jadi alarm baru berbunyi kalau harga menjauh lalu melewatinya lagi."
+        )
+    return text
+
+
+def format_alert_message(alerts: list[dict[str, Any]]) -> str:
+    """Tell a user which limits were reached."""
+    lines = ["🔔 Alarm harga", ""]
+    for alert in alerts:
+        lines += [
+            _alert_name(alert),
+            f"      Sekarang {format_rupiah(alert['harga'])}/{alert['satuan']} "
+            f"(data {format_date(alert['tanggal'])})",
+            f"      Batas Anda: {_alert_rule(alert['arah'], alert['batas'])}",
+            "",
+        ]
+    sources = dict.fromkeys(DATA_SOURCES[alert["jenis"]] for alert in alerts)
+    lines += [f"Sumber: {', '.join(sources)}", "Atur alarm lewat /alarm"]
+    return "\n".join(lines)
 
 
 def split_long_message(

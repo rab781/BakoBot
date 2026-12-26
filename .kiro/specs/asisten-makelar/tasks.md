@@ -22,7 +22,7 @@
 - [x] 5. `services/analytics.py`: harga terbaru dan perubahan periode _R3.1–R3.4_
 - [x] 5b. Harga grosir dan produsen PIHPS BI di bot dan web
 - [ ] 6. Menu, `/cek` berkategori dan berhalaman, `/cari` _R2.1–R2.5, R11.2_
-- [ ] 7. Favorit dan broadcast ringkas _R7.1, R7.2_
+- [x] 7. Favorit dan broadcast ringkas _R7.1, R7.2_
 - [x] 7b. Broadcast hanya bila ada data baru; tangani rate limit _R7.3, R7.4_
 
 ## Fase 3: Analisis

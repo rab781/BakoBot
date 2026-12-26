@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 from collections import defaultdict
 from datetime import timedelta
 from typing import Any
@@ -18,11 +17,11 @@ from src.database.operations import (
     get_all_subscribed_users,
     set_subscription_status,
     get_broadcast_fingerprint,
+    get_favorites,
     mark_alerts,
     set_broadcast_fingerprint,
 )
 from src.services.alerts import due_alerts
-from src.services.analytics import region_changes
 from src.services.collector import (
     RECENT_WORKDAYS,
     CollectionResult,
@@ -30,10 +29,16 @@ from src.services.collector import (
     collect_bi,
     recent_workdays,
 )
+from src.services.digest import (
+    build_digest,
+    fingerprint,
+    has_new_data,
+    load_region_prices,
+)
 from src.services.web_export import export_web_data
 from src.utils.formatters import (
     format_alert_message,
-    format_harga_message,
+    format_digest_message,
     split_long_message,
 )
 from src.utils.logger import logger
@@ -95,20 +100,25 @@ async def broadcast_daily_prices(bot: Bot) -> dict[str, int]:
     logger.info("Starting broadcast for %s user(s)", len(users))
 
     for kode_daerah, region_users in grouped_users.items():
-        changes = await asyncio.to_thread(region_changes, kode_daerah)
-        if not changes:
+        prices = await asyncio.to_thread(load_region_prices, kode_daerah)
+        if not any(prices.values()):
             logger.warning("No stored prices to broadcast for %s", kode_daerah)
             summary["unchanged"] += len(region_users)
             continue
 
-        message = format_harga_message(kode_daerah, changes)
-        fingerprint = hashlib.sha256(message.encode()).hexdigest()
+        current = fingerprint(prices)
         for user in region_users:
             chat_id = int(user["chat_id"])
-            if get_broadcast_fingerprint(chat_id) == fingerprint:
+            favorites = get_favorites(chat_id)
+            previous = get_broadcast_fingerprint(chat_id)
+            sections = build_digest(prices, favorites)
+            has_prices = any(section.tanggal for section in sections)
+            if not has_prices or not has_new_data(previous, current, favorites):
                 summary["unchanged"] += 1
-            elif await send_price_message(bot, chat_id, message):
-                set_broadcast_fingerprint(chat_id, fingerprint)
+                continue
+            message = format_digest_message(kode_daerah, sections)
+            if await send_price_message(bot, chat_id, message):
+                set_broadcast_fingerprint(chat_id, current)
                 summary["success"] += 1
             else:
                 summary["failed"] += 1

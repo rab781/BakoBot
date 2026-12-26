@@ -190,3 +190,27 @@ def build_alert_limit_keyboard(
             ]
         )
     return InlineKeyboardMarkup([*rows, _ALERT_BACK])
+
+
+def build_favorite_keyboard() -> InlineKeyboardMarkup:
+    """Offer a price type to choose favourites from."""
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(f"✏️ {label}", callback_data=f"fav:pilih:{jenis}")
+                for jenis, label in PRICE_TYPES.items()
+            ]
+        ]
+    )
+
+
+def build_favorite_choice_keyboard(
+    items: dict[int, str], chosen: set[int], jenis: str
+) -> InlineKeyboardMarkup:
+    """Build one on/off button per commodity."""
+    buttons = [
+        _choice(name, cid in chosen, f"fav:ubah:{jenis}:{cid}")
+        for cid, name in sorted(items.items(), key=lambda item: item[1])
+    ]
+    done = [InlineKeyboardButton("« Selesai", callback_data="fav:lihat")]
+    return InlineKeyboardMarkup([*_grid(buttons), done])

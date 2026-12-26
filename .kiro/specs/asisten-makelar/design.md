@@ -8,7 +8,10 @@
 > - `price_history` lama dibiarkan dan **tidak** disalin, karena beda sumber dan beda nama.
 > - Koleksi 4 hari kerja terakhir, dua kali sehari, supaya data yang telat masuk ikut terisi.
 >   Lima kegagalan beruntun menghentikan putaran.
-> - Broadcast dibandingkan per pengguna; pesan yang sama tidak dikirim ulang.
+> - Broadcast (`services/digest.py`) berisi favorit dan maksimal 3 kenaikan + 3 penurunan lain
+>   per jenis harga; tanpa favorit, hanya yang bergerak dari harga eceran. "Data baru" dinilai
+>   dari harga jenis yang diikuti pengguna, jadi mengganti favorit tidak memicu kiriman. Untuk
+>   BI, tanggal baru dengan harga yang sama bukan data baru.
 > - Grosir dan produsen dari `scraper/pihps.py`; daftar daerahnya di `config/bi_regions.py`.
 >   `commodities.jenis` memisahkan eceran, grosir, dan produsen, dan tiap jenis punya id
 >   komoditas sendiri, jadi perbandingan tidak mungkin tercampur. Kalkulator web memakai

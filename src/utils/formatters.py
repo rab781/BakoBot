@@ -18,6 +18,7 @@ from config.regions import PROVINCES, REGIONS
 from config.settings import WEB_URL
 from src.services.alerts import MAX_ALERTS
 from src.services.analytics import PriceChange, is_outlier, top_movers
+from src.services.digest import DigestSection
 from src.services.opportunity import MODES, OpportunityResult
 from src.services.preferences import Preferences
 
@@ -77,6 +78,54 @@ def format_harga_message(kode_daerah: str, changes: list[PriceChange]) -> str:
     return "\n".join(lines)
 
 
+def _price_lines(
+    change: PriceChange, newest: str, usual: str | None, prefix: str = ""
+) -> list[str]:
+    """Describe one price, naming its dates when they differ from the heading."""
+    emoji = get_emoji_for_commodity(change.komoditas)
+    lines = [
+        f"{prefix}{emoji} {change.komoditas}",
+        f"      {format_rupiah(change.harga)}/{change.satuan}  {format_change(change)}",
+    ]
+    if change.tanggal_lama and (change.tanggal, change.tanggal_lama) != (newest, usual):
+        lines.append(
+            f"      (data {format_date(change.tanggal)} dibanding "
+            f"{format_date(change.tanggal_lama)})"
+        )
+    elif change.tanggal != newest:
+        lines.append(f"      (data {format_date(change.tanggal)})")
+    return lines
+
+
+def format_digest_message(
+    kode_daerah: str, sections: list[DigestSection], movers: bool = True
+) -> str:
+    """Format favourites, and the other large movements when asked for."""
+    lines = [f"{'🌅 Kabar harga' if movers else '⭐ Favorit'} {REGIONS[kode_daerah]}"]
+    for section in sections:
+        heading = PRICE_TYPE_LABELS[section.jenis]
+        if section.tanggal:
+            heading += f", data {format_date(section.tanggal)}"
+        if section.tanggal_lama:
+            heading += f" dibanding {format_date(section.tanggal_lama)}"
+        lines += ["", heading]
+        for change in section.favorit:
+            lines += _price_lines(change, section.tanggal, section.tanggal_lama, "⭐ ")
+        if section.kosong:
+            lines.append(f"Tidak ada harga di daerah ini: {', '.join(section.kosong)}")
+        if movers:
+            has_favorites = bool(section.favorit or section.kosong)
+            title = "Paling bergerak" + (" lainnya" if has_favorites else "")
+            lines.append(title + (":" if section.bergerak else ": tidak ada"))
+            for change in section.bergerak:
+                lines += _price_lines(change, section.tanggal, section.tanggal_lama)
+    sources = dict.fromkeys(DATA_SOURCES[section.jenis] for section in sections)
+    lines += ["", f"Sumber: {', '.join(sources)}. Harga pantauan, bukan harga tawar."]
+    if movers:
+        lines.append("Semua harga: /cek. Pilih barang untuk kiriman ini: /favorit")
+    return "\n".join(lines)
+
+
 def format_movers_message(kode_daerah: str, changes: list[PriceChange]) -> str:
     """List the commodities that rose and fell most in a region."""
     jenis = changes[0].jenis
@@ -104,15 +153,7 @@ def format_movers_message(kode_daerah: str, changes: list[PriceChange]) -> str:
     for heading, items in sections:
         lines.append(heading if items else f"{heading} tidak ada")
         for number, item in enumerate(items, 1):
-            emoji = get_emoji_for_commodity(item.komoditas)
-            price = f"{format_rupiah(item.harga)}/{item.satuan}"
-            lines.append(f"{number}. {emoji} {item.komoditas}")
-            lines.append(f"      {price}  {format_change(item)}")
-            if (item.tanggal, item.tanggal_lama) != (newest, usual):
-                lines.append(
-                    f"      (data {format_date(item.tanggal)} dibanding "
-                    f"{format_date(item.tanggal_lama or '')})"
-                )
+            lines += _price_lines(item, newest, usual, f"{number}. ")
         lines.append("")
 
     steady = sum(change.selisih == 0 for change in compared)

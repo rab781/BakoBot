@@ -30,7 +30,7 @@ def get_connection() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 def init_db() -> None:
@@ -119,6 +119,15 @@ def init_db() -> None:
                 sudah_terkirim INTEGER NOT NULL DEFAULT 0,
                 UNIQUE (chat_id, commodity_id, kode_daerah, arah, batas)
             )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_favorites (
+                chat_id INTEGER NOT NULL,
+                commodity_id INTEGER NOT NULL,
+                PRIMARY KEY (chat_id, commodity_id)
+            ) WITHOUT ROWID
             """
         )
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -450,6 +459,38 @@ def delete_alert(chat_id: int, alert_id: int) -> bool:
             "DELETE FROM alerts WHERE id = ? AND chat_id = ?", (alert_id, chat_id)
         )
         return cursor.rowcount == 1
+
+
+def get_favorites(chat_id: int) -> list[dict[str, Any]]:
+    """Get a user's favourite commodities by name."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT c.* FROM user_favorites f JOIN commodities c
+            ON c.id = f.commodity_id WHERE f.chat_id = ? ORDER BY c.nama
+            """,
+            (chat_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def toggle_favorite(chat_id: int, commodity_id: int, maximum: int) -> str:
+    """Add or remove a favourite. Returns "tambah", "hapus" or "penuh"."""
+    with get_connection() as conn:
+        removed = conn.execute(
+            "DELETE FROM user_favorites WHERE chat_id = ? AND commodity_id = ?",
+            (chat_id, commodity_id),
+        )
+        if removed.rowcount:
+            return "hapus"
+        added = conn.execute(
+            """
+            INSERT INTO user_favorites (chat_id, commodity_id) SELECT ?, ?
+            WHERE (SELECT COUNT(*) FROM user_favorites WHERE chat_id = ?) < ?
+            """,
+            (chat_id, commodity_id, chat_id, maximum),
+        )
+        return "tambah" if added.rowcount else "penuh"
 
 
 def get_commodities(jenis: str = "eceran") -> list[dict[str, Any]]:

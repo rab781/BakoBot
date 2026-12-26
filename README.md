@@ -17,8 +17,29 @@ Butuh Python 3.10 atau lebih baru.
 3. Isi histori (opsional): `python -m scripts.isi_histori --hari 20`. Aman diulang.
 4. Jalankan `python main.py`. Harga diambil otomatis sesuai `COLLECTION_TIME`.
 
-Untuk server, pakai `botbako.service` (Linux) atau `ecosystem.config.js` (PM2, Windows).
+Untuk mengembangkan: `pip install -r requirements-dev.txt`, lalu `pytest -q`.
+Di Windows, bot bisa dijalankan dengan PM2 lewat `ecosystem.config.js`.
 **Satu token hanya boleh dipakai satu bot yang berjalan**; matikan yang lama sebelum pindah.
+
+## Memasang di VPS
+
+Butuh Ubuntu 22.04+ atau Debian 12+ dengan RAM 1 GB. Bot memakai sekitar 110 MB.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rab781/BakoBot/main/deploy/install.sh -o install.sh
+sudo bash install.sh
+```
+
+Skrip mengecek akses ke sumber harga, meminta token dan chat ID admin, mengisi histori,
+lalu menyalakan bot. Perintah yang sama dipakai untuk memperbarui. Data ada di
+`/opt/bakobot/data`, cadangan di `/opt/bakobot/backups`, pengaturan di `/opt/bakobot/.env`.
+
+| Keperluan | Perintah |
+|---|---|
+| Status | `systemctl status bakobot` |
+| Log | `sudo journalctl -u bakobot -f` |
+| Ubah pengaturan | `sudo nano /opt/bakobot/.env`, lalu `sudo systemctl restart bakobot` |
+| Perbarui | `sudo bash /opt/bakobot/deploy/install.sh` |
 
 ## Memperbarui dari versi Siskaperbapo
 

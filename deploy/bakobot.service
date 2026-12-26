@@ -1,0 +1,26 @@
+[Unit]
+Description=BakoBot Telegram bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=bakobot
+Group=bakobot
+WorkingDirectory=/opt/bakobot
+ExecStart=/opt/bakobot/venv/bin/python main.py
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=MPLCONFIGDIR=/opt/bakobot/data/matplotlib
+Restart=always
+RestartSec=10
+MemoryMax=400M
+
+# The bot only needs to write its own data.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/bakobot/data /opt/bakobot/logs /opt/bakobot/backups
+
+[Install]
+WantedBy=multi-user.target

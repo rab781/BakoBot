@@ -10,7 +10,7 @@ from telegram.constants import ChatAction
 from telegram.error import BadRequest
 from telegram.ext import ContextTypes
 
-from config.constants import MESSAGES
+from config.constants import MESSAGES, PRICE_TYPE_LABELS
 from config.regions import LEGACY_REGION_CODES, PROVINCES, REGIONS
 from config.settings import (
     USER_COMMAND_RATE_LIMIT,
@@ -20,10 +20,12 @@ from config.settings import (
 from src.bot.admin import notify_admin
 from src.bot.keyboards import (
     PERIODS,
+    PRICE_TYPES,
     build_commodity_keyboard,
-    build_period_keyboard,
+    build_cek_keyboard,
     build_province_keyboard,
     build_region_keyboard,
+    build_type_keyboard,
 )
 from src.database.operations import (
     get_commodities,
@@ -34,7 +36,11 @@ from src.database.operations import (
 from src.scraper.http_client import ScrapingError
 from src.services.analytics import PriceChange, compare_regions, region_changes
 from src.services.collector import RECENT_WORKDAYS, collect_region, recent_workdays
-from src.utils.formatters import format_comparison_message, format_harga_message
+from src.utils.formatters import (
+    format_comparison_message,
+    format_harga_message,
+    format_no_bi_data,
+)
 from src.utils.logger import logger
 from src.utils.rate_limiter import RateLimiter
 from src.utils.visualizer import generate_price_chart
@@ -165,32 +171,40 @@ async def cek_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         )
         return
     await update.message.reply_text(
-        format_harga_message(kode, changes), reply_markup=build_period_keyboard(1)
+        format_harga_message(kode, changes), reply_markup=build_cek_keyboard(1)
     )
 
 
 async def cek_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Change the comparison period of a /cek message."""
+    """Change the comparison period or price type of a /cek message."""
     query = update.callback_query
     if not query or not update.effective_chat:
         return
     await query.answer()
 
-    period = (query.data or "").removeprefix("cek:")
+    # Buttons sent by earlier versions have no price type.
+    period, _, jenis = (query.data or "").removeprefix("cek:").partition(":")
+    jenis = jenis or "eceran"
     user = get_user_by_chat_id(update.effective_chat.id)
     kode = str(user["kode_daerah"]) if user else ""
-    if period not in {str(days) for days in PERIODS} or kode not in REGIONS:
+    if (
+        period not in {str(days) for days in PERIODS}
+        or jenis not in PRICE_TYPES
+        or kode not in REGIONS
+    ):
         await query.edit_message_text(MENU_EXPIRED)
         return
 
-    changes = await asyncio.to_thread(region_changes, kode, int(period))
-    if not changes:
-        await query.edit_message_text(MESSAGES["no_data"].format(daerah=REGIONS[kode]))
-        return
+    changes = await asyncio.to_thread(region_changes, kode, int(period), jenis)
+    if changes:
+        text = format_harga_message(kode, changes)
+    elif jenis == "eceran":
+        text = MESSAGES["no_data"].format(daerah=REGIONS[kode])
+    else:
+        text = format_no_bi_data(kode, jenis)
     try:
         await query.edit_message_text(
-            format_harga_message(kode, changes),
-            reply_markup=build_period_keyboard(int(period)),
+            text, reply_markup=build_cek_keyboard(int(period), jenis)
         )
     except BadRequest as exc:
         # Tapping the active button changes nothing, which Telegram rejects.
@@ -225,6 +239,31 @@ async def termurah_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         text = "❌ Komoditas itu tidak ada di data. Pilih salah satu:"
     await update.message.reply_text(
         text, reply_markup=build_commodity_keyboard(matches or commodities)
+    )
+
+
+async def price_type_callback(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    """List the commodities of another price type for /termurah."""
+    query = update.callback_query
+    if not query or not update.effective_chat:
+        return
+    await query.answer()
+
+    jenis = (query.data or "").removeprefix("jns:")
+    if jenis not in PRICE_TYPES:
+        await query.edit_message_text(MENU_EXPIRED)
+        return
+    commodities = await asyncio.to_thread(get_commodities, jenis)
+    label = PRICE_TYPE_LABELS[jenis]
+    text = f"🔎 {label}: pilih komoditas"
+    if not commodities:
+        text = f"⏳ {label} belum terkumpul. Coba lagi nanti."
+    await context.bot.send_message(
+        chat_id=update.effective_chat.id,
+        text=text,
+        reply_markup=build_commodity_keyboard(commodities, jenis),
     )
 
 
@@ -265,7 +304,9 @@ async def _send_comparison(
     kode = str(user["kode_daerah"]) if user else ""
     province = kode[:2] if kode in REGIONS else "35"
     await context.bot.send_message(
-        chat_id=chat_id, text=format_comparison_message(rows, province)
+        chat_id=chat_id,
+        text=format_comparison_message(rows, province),
+        reply_markup=build_type_keyboard(rows[0].jenis),
     )
 
     local = [
@@ -276,7 +317,8 @@ async def _send_comparison(
     if len(local) < 2:
         return
     await context.bot.send_chat_action(chat_id=chat_id, action=ChatAction.UPLOAD_PHOTO)
-    title = f"{rows[0].komoditas}, {PROVINCES[province]}"
+    label = PRICE_TYPE_LABELS[rows[0].jenis]
+    title = f"{label} {rows[0].komoditas}, {PROVINCES[province]}"
     chart = await asyncio.to_thread(generate_price_chart, title, local)
     if chart:
         await context.bot.send_photo(chat_id=chat_id, photo=chart, caption=title)

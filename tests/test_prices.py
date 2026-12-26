@@ -11,10 +11,11 @@ import pytest
 import requests
 from telegram.error import BadRequest, RetryAfter
 
+from config.bi_regions import BI_REGIONS
 from config.regions import LEGACY_REGION_CODES, PROVINCES, REGIONS
 from src.bot import broadcast, handlers, keyboards
 from src.database import backup, operations
-from src.scraper import sp2kp
+from src.scraper import pihps, sp2kp
 from src.scraper.http_client import ScrapingError
 from src.scraper.sp2kp import PriceRecord
 from src.services import analytics, collector, web_export
@@ -261,7 +262,7 @@ def test_termurah_offers_buttons_then_sends_chart(db, chat):
     asyncio.run(handlers.termurah_command(update, context))
     markup = update.message.reply_text.call_args.kwargs["reply_markup"]
     data = [button.callback_data for row in markup.inline_keyboard for button in row]
-    assert data == ["kom:2", "kom:1"]
+    assert data == ["kom:2", "kom:1", "jns:grosir", "jns:produsen"]
 
     context.args = ["Cabai", "Rawit"]
     asyncio.run(handlers.termurah_command(update, context))
@@ -323,6 +324,120 @@ def test_web_export_matches_database_and_leaks_no_users(db, tmp_path, monkeypatc
 def test_collection_refreshes_web_even_if_export_fails(db, monkeypatch):
     monkeypatch.setattr(broadcast, "collect_all", lambda *_: MagicMock(failed={}))
     export = MagicMock(side_effect=OSError("disk penuh"))
+    monkeypatch.setattr(broadcast, "collect_bi", lambda *_: MagicMock(failed={}))
     monkeypatch.setattr(broadcast, "export_web_data", export)
     asyncio.run(broadcast.collect_prices(AsyncMock()))
-    export.assert_called_once()
+    assert export.call_count == 2
+
+
+def bi_record(harga, jenis="grosir", kode="3509", tanggal="2026-12-23"):
+    cid = pihps.PRICE_TYPES[jenis] * pihps.ID_OFFSET + 16
+    return PriceRecord(cid, "Cabai Rawit Merah", "kg", kode, tanggal, harga, jenis)
+
+
+def test_bi_regions_are_known():
+    for regions in BI_REGIONS.values():
+        assert set(regions) <= set(REGIONS)
+        assert {kode[:2] for kode in regions} <= set(pihps.PROVINCE_IDS)
+
+
+def test_fetch_bi_prices(monkeypatch):
+    rows = [
+        {"no": "I", "name": "Cabai Rawit", "level": 1, "23/12/2026": "60,000"},
+        {
+            "no": 1,
+            "name": "Cabai Rawit Merah ",
+            "level": 2,
+            "22/12/2026": "-",
+            "23/12/2026": "65,500",
+        },
+        {"no": 2, "name": "Barang Baru", "level": 2, "23/12/2026": "1,000"},
+    ]
+    fetch = MagicMock(return_value=json.dumps({"data": rows}))
+    monkeypatch.setattr(pihps, "fetch_url", fetch)
+    records = pihps.fetch_bi_prices("produsen", "3509", date(2026, 12, 22), WED)
+
+    assert records == [bi_record(65500, "produsen")]
+    url = fetch.call_args.args[0]
+    assert "price_type_id=4" in url and "regency_id=45" in url
+    assert "start_date=2026-12-22" in url
+
+
+@pytest.mark.parametrize("body", ["<html>", "[]", "{}", '{"data":[{"level":2}]}'])
+def test_fetch_bi_prices_rejects_unexpected_answers(monkeypatch, body):
+    monkeypatch.setattr(pihps, "fetch_url", lambda *_: body)
+    with pytest.raises(ScrapingError):
+        pihps.fetch_bi_prices("grosir", "3509", WED, WED)
+
+
+def test_collect_bi_reports_when_everything_is_empty(db, monkeypatch):
+    fetch = MagicMock(return_value=[])
+    monkeypatch.setattr(collector, "fetch_bi_prices", fetch)
+    result = collector.collect_bi([WED])
+    assert fetch.call_count == sum(map(len, BI_REGIONS.values()))
+    text = broadcast.format_collection_failure(result)
+    assert "PIHPS BI" in text and "kosong" in text and "grosir" in text
+
+
+def test_price_types_never_mix(db):
+    operations.save_prices(
+        [record(65000), bi_record(60000), bi_record(50000, "produsen")]
+    )
+    for jenis, harga in (("eceran", 65000), ("grosir", 60000), ("produsen", 50000)):
+        (change,) = analytics.region_changes("3509", jenis=jenis)
+        assert (change.harga, change.jenis) == (harga, jenis)
+        (item,) = operations.get_commodities(jenis)
+        assert [r.harga for r in analytics.compare_regions(item["id"])] == [harga]
+
+
+def test_bi_prices_do_not_hide_missing_retail_days(db):
+    operations.save_prices([bi_record(60000)])
+    assert operations.get_collected_dates("3509") == set()
+
+
+def test_migration_adds_price_type(db):
+    operations.save_prices([record(65000)])
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("ALTER TABLE commodities DROP COLUMN jenis")
+        conn.execute("PRAGMA user_version = 1")
+    operations.init_db()
+    (change,) = analytics.region_changes("3509")
+    assert (change.harga, change.jenis) == (65000, "eceran")
+
+
+def test_cek_price_type_button(db, chat):
+    update, context = chat
+    operations.upsert_user_region(1, "3509")
+    operations.save_prices([bi_record(60000)])
+    query = update.callback_query
+
+    query.data = "cek:1:grosir"
+    asyncio.run(handlers.cek_callback(update, context))
+    text = query.edit_message_text.call_args.args[0]
+    assert "Harga grosir Kab. Jember" in text and "Bank Indonesia" in text
+
+    operations.upsert_user_region(1, "3511")  # Bondowoso is not covered by BI
+    asyncio.run(handlers.cek_callback(update, context))
+    text = query.edit_message_text.call_args.args[0]
+    assert "tidak memantau harga grosir Kab. Bondowoso" in text
+    assert "Kab. Jember" in text
+
+
+def test_termurah_price_type_button(db, chat):
+    update, context = chat
+    operations.save_prices([bi_record(50000, "produsen")])
+    update.callback_query.data = "jns:produsen"
+    asyncio.run(handlers.price_type_callback(update, context))
+    markup = context.bot.send_message.call_args.kwargs["reply_markup"]
+    assert markup.inline_keyboard[0][0].callback_data == "kom:4000016"
+
+
+def test_web_export_keeps_bi_apart(db, tmp_path, monkeypatch):
+    monkeypatch.setattr(web_export, "PUBLIC_DIR", tmp_path)
+    monkeypatch.setattr(web_export, "today_local", lambda: date(2026, 12, 26))
+    operations.save_prices([record(65000), bi_record(60000, tanggal="2026-12-25")])
+    web_export.export_web_data()
+    data = json.loads((tmp_path / "harga.json").read_text(encoding="utf-8"))
+    assert data["tanggal"] == ["2026-12-23"]
+    assert data["bi"]["grosir"]["tanggal"] == ["2026-12-25"]
+    assert data["bi"]["grosir"]["komoditas"][0]["p"] == {"3509": [60000]}

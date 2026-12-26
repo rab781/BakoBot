@@ -34,6 +34,10 @@ SP2KP_PRICE_ENDPOINT = os.getenv(
     "https://api-sp2kp.kemendag.go.id/report/api/average-price/"
     "generate-perbandingan-harga",
 ).strip()
+PIHPS_PRICE_ENDPOINT = os.getenv(
+    "PIHPS_PRICE_ENDPOINT",
+    "https://www.bi.go.id/hargapangan/WebSite/TabelHarga/GetGridDataDaerah",
+).strip()
 COLLECTION_DELAY = float(os.getenv("COLLECTION_DELAY", "0.3"))
 SCRAPING_TIMEOUT = int(os.getenv("SCRAPING_TIMEOUT", "30"))
 SCRAPING_RETRY_ATTEMPTS = int(os.getenv("SCRAPING_RETRY_ATTEMPTS", "3"))

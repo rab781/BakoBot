@@ -82,7 +82,7 @@ fi
 chown root:"$RUN_USER" "$DIR/.env"
 chmod 640 "$DIR/.env"
 
-say "Mengisi harga 10 hari kerja terakhir (sekitar 5 menit)"
+say "Mengisi harga 10 hari kerja terakhir (sekitar 7 menit)"
 systemctl stop bakobot 2>/dev/null || true
 (cd "$DIR" && as_bot LOG_LEVEL=WARNING "$DIR/venv/bin/python" -m scripts.isi_histori --hari 10) ||
   echo "Sebagian data belum terisi. Bot akan mencoba lagi sesuai jadwal."
@@ -142,7 +142,7 @@ Perbarui   : sudo bash /opt/bakobot/deploy/install.sh
 Terakhir: mengisi histori lama untuk perbandingan 30 hari (sekitar 10 menit).
 Bot sudah bisa dipakai. Boleh dihentikan dengan Ctrl+C dan dilanjutkan lain kali.
 TEXT
-(cd "$DIR" && as_bot LOG_LEVEL=ERROR "$DIR/venv/bin/python" -m scripts.isi_histori --hari 25) ||
+(cd "$DIR" && as_bot LOG_LEVEL=ERROR "$DIR/venv/bin/python" -m scripts.isi_histori --hari 25 --tanpa-bi) ||
   echo "Histori lama belum lengkap. Jalankan skrip ini lagi untuk melanjutkan."
 }
 

@@ -11,7 +11,7 @@ MESSAGES = {
         "📖 Panduan Bot\n\n"
         "/start - Mulai menggunakan bot\n"
         "/help - Tampilkan bantuan\n"
-        "/cek - Cek harga komoditas saat ini\n"
+        "/cek - Harga eceran, grosir, dan produsen di daerah Anda\n"
         "/termurah - Bandingkan harga antar daerah (misal: /termurah bawang merah)\n"
         "/daerah - Pilih atau ganti daerah\n"
         "/stop - Berhenti menerima update otomatis"
@@ -45,4 +45,13 @@ DEFAULT_COMMODITY_EMOJI = "📦"
 TELEGRAM_MESSAGE_LIMIT = 4096
 SAFE_TELEGRAM_MESSAGE_LIMIT = 3900
 
-DATA_SOURCE = "SP2KP Kementerian Perdagangan"
+DATA_SOURCES = {
+    "eceran": "SP2KP Kementerian Perdagangan",
+    "grosir": "PIHPS Bank Indonesia",
+    "produsen": "PIHPS Bank Indonesia",
+}
+PRICE_TYPE_LABELS = {
+    "eceran": "Harga eceran",
+    "grosir": "Harga grosir",
+    "produsen": "Harga produsen",
+}

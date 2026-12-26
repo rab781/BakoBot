@@ -30,7 +30,7 @@ def get_connection() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def init_db() -> None:
@@ -68,7 +68,8 @@ def init_db() -> None:
             CREATE TABLE IF NOT EXISTS commodities (
                 id INTEGER PRIMARY KEY,
                 nama TEXT NOT NULL,
-                satuan TEXT NOT NULL
+                satuan TEXT NOT NULL,
+                jenis TEXT NOT NULL DEFAULT 'eceran'
             )
             """
         )
@@ -97,6 +98,12 @@ def init_db() -> None:
             """
         )
         version = conn.execute("PRAGMA user_version").fetchone()[0]
+        columns = conn.execute("PRAGMA table_info(commodities)").fetchall()
+        if "jenis" not in {column["name"] for column in columns}:
+            conn.execute(
+                "ALTER TABLE commodities "
+                "ADD COLUMN jenis TEXT NOT NULL DEFAULT 'eceran'"
+            )
         if version < SCHEMA_VERSION:
             # Users stored Siskaperbapo codes. price_history is left untouched.
             conn.executemany(
@@ -184,11 +191,12 @@ def save_prices(records: list[PriceRecord]) -> int:
     with get_connection() as conn:
         conn.executemany(
             """
-            INSERT INTO commodities (id, nama, satuan) VALUES (?, ?, ?)
+            INSERT INTO commodities (id, nama, satuan, jenis) VALUES (?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
-                nama = excluded.nama, satuan = excluded.satuan
+                nama = excluded.nama, satuan = excluded.satuan,
+                jenis = excluded.jenis
             """,
-            {(r.commodity_id, r.komoditas, r.satuan) for r in records},
+            {(r.commodity_id, r.komoditas, r.satuan, r.jenis) for r in records},
         )
         before = conn.total_changes
         conn.executemany(
@@ -205,10 +213,12 @@ def save_prices(records: list[PriceRecord]) -> int:
 
 
 def get_collected_dates(kode_daerah: str) -> set[str]:
-    """Return dates that already have prices for a region."""
+    """Return dates that already have retail prices for a region."""
     with get_connection() as conn:
         rows = conn.execute(
-            "SELECT DISTINCT tanggal FROM prices WHERE kode_daerah = ?",
+            "SELECT DISTINCT p.tanggal FROM prices p "
+            "JOIN commodities c ON c.id = p.commodity_id "
+            "WHERE p.kode_daerah = ? AND c.jenis = 'eceran'",
             (kode_daerah,),
         ).fetchall()
     return {row["tanggal"] for row in rows}
@@ -220,18 +230,20 @@ def has_prices() -> bool:
         return conn.execute("SELECT 1 FROM prices LIMIT 1").fetchone() is not None
 
 
-def get_region_prices(kode_daerah: str, since: str) -> list[dict[str, Any]]:
-    """Get all prices of a region since a date, newest first."""
+def get_region_prices(
+    kode_daerah: str, since: str, jenis: str = "eceran"
+) -> list[dict[str, Any]]:
+    """Get prices of one type in a region since a date, newest first."""
     with get_connection() as conn:
         rows = conn.execute(
             """
-            SELECT p.commodity_id, c.nama AS komoditas, c.satuan,
+            SELECT p.commodity_id, c.nama AS komoditas, c.satuan, c.jenis,
                    p.kode_daerah, p.tanggal, p.harga
             FROM prices p JOIN commodities c ON c.id = p.commodity_id
-            WHERE p.kode_daerah = ? AND p.tanggal >= ?
+            WHERE p.kode_daerah = ? AND p.tanggal >= ? AND c.jenis = ?
             ORDER BY p.tanggal DESC
             """,
-            (kode_daerah, since),
+            (kode_daerah, since, jenis),
         ).fetchall()
     return [dict(row) for row in rows]
 
@@ -250,7 +262,7 @@ def get_commodity_prices(commodity_id: int, since: str) -> list[dict[str, Any]]:
                 SELECT tanggal, COUNT(*) AS jumlah FROM prices
                 WHERE commodity_id = :id AND tanggal >= :since GROUP BY tanggal
             )
-            SELECT p.commodity_id, c.nama AS komoditas, c.satuan,
+            SELECT p.commodity_id, c.nama AS komoditas, c.satuan, c.jenis,
                    p.kode_daerah, p.tanggal, p.harga
             FROM prices p JOIN commodities c ON c.id = p.commodity_id
             WHERE p.commodity_id = :id AND p.tanggal = (
@@ -269,7 +281,7 @@ def get_prices_since(since: str) -> list[dict[str, Any]]:
     with get_connection() as conn:
         rows = conn.execute(
             """
-            SELECT p.commodity_id, c.nama AS komoditas, c.satuan,
+            SELECT p.commodity_id, c.nama AS komoditas, c.satuan, c.jenis,
                    p.kode_daerah, p.tanggal, p.harga
             FROM prices p JOIN commodities c ON c.id = p.commodity_id
             WHERE p.tanggal >= ?
@@ -279,10 +291,12 @@ def get_prices_since(since: str) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
-def get_commodities() -> list[dict[str, Any]]:
-    """Get all known commodities by name."""
+def get_commodities(jenis: str = "eceran") -> list[dict[str, Any]]:
+    """Get known commodities of one price type by name."""
     with get_connection() as conn:
-        rows = conn.execute("SELECT * FROM commodities ORDER BY nama").fetchall()
+        rows = conn.execute(
+            "SELECT * FROM commodities WHERE jenis = ? ORDER BY nama", (jenis,)
+        ).fetchall()
     return [dict(row) for row in rows]
 
 

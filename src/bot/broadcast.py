@@ -25,6 +25,7 @@ from src.services.collector import (
     RECENT_WORKDAYS,
     CollectionResult,
     collect_all,
+    collect_bi,
     recent_workdays,
 )
 from src.services.web_export import export_web_data
@@ -120,13 +121,16 @@ async def broadcast_daily_prices(bot: Bot) -> dict[str, int]:
 
 def format_collection_failure(result: CollectionResult) -> str:
     """Tell the admin what failed and why."""
-    names = [REGIONS[kode] for kode in result.failed]
+    names = []
+    for item in result.failed:
+        jenis, _, kode = item.rpartition(":")
+        names.append(f"{REGIONS[kode]} {jenis}".strip())
     shown = ", ".join(names[:5]) + (f" (+{len(names) - 5})" if len(names) > 5 else "")
     reason = next(iter(result.failed.values()))[:300]
     status = "dihentikan, sumber bermasalah" if result.aborted else "tidak lengkap"
     return (
-        f"⚠️ Pengambilan harga {status}\n"
-        f"Gagal: {len(names)} daerah ({shown})\n"
+        f"⚠️ Pengambilan harga {result.source} {status}\n"
+        f"Gagal: {len(names)} data daerah ({shown})\n"
         f"Penyebab: {reason}\n"
         "Bot tetap memakai data terakhir yang tersimpan."
     )
@@ -140,10 +144,16 @@ async def refresh_web_data() -> None:
         logger.exception("Failed to write web data")
 
 
-async def collect_prices(bot: Bot, workdays: int = RECENT_WORKDAYS) -> CollectionResult:
+async def collect_prices(
+    bot: Bot, workdays: int = RECENT_WORKDAYS
+) -> list[CollectionResult]:
     """Collect recent prices, refresh the web data and report failures."""
-    result = await asyncio.to_thread(collect_all, recent_workdays(workdays))
-    await refresh_web_data()
-    if result.failed:
-        await notify_admin(bot, format_collection_failure(result))
-    return result
+    days = recent_workdays(workdays)
+    results = []
+    for collect in (collect_all, collect_bi):
+        result = await asyncio.to_thread(collect, days)
+        await refresh_web_data()
+        if result.failed:
+            await notify_admin(bot, format_collection_failure(result))
+        results.append(result)
+    return results

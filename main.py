@@ -34,6 +34,7 @@ from src.bot.handlers import (
     daerah_command,
     error_handler,
     help_command,
+    price_type_callback,
     province_callback,
     region_callback,
     start_command,
@@ -114,6 +115,7 @@ def build_application() -> Application:
     app.add_handler(CallbackQueryHandler(province_callback, pattern="^prov:"))
     app.add_handler(CallbackQueryHandler(region_callback, pattern="^region:"))
     app.add_handler(CallbackQueryHandler(cek_callback, pattern="^cek:"))
+    app.add_handler(CallbackQueryHandler(price_type_callback, pattern="^jns:"))
     app.add_handler(CallbackQueryHandler(commodity_callback, pattern="^kom:"))
 
     app.add_error_handler(error_handler)

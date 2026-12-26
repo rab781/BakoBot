@@ -25,6 +25,7 @@ class PriceChange:
     harga: int
     tanggal_lama: str | None = None
     harga_lama: int | None = None
+    jenis: str = "eceran"
 
     @property
     def selisih(self) -> int | None:
@@ -39,7 +40,9 @@ class PriceChange:
         return (self.harga - self.harga_lama) / self.harga_lama * 100
 
 
-def region_changes(kode_daerah: str, period_days: int = 1) -> list[PriceChange]:
+def region_changes(
+    kode_daerah: str, period_days: int = 1, jenis: str = "eceran"
+) -> list[PriceChange]:
     """
     Return the latest price per commodity in a region.
 
@@ -48,7 +51,7 @@ def region_changes(kode_daerah: str, period_days: int = 1) -> list[PriceChange]:
     """
     since = today_local() - timedelta(days=LOOKBACK_DAYS + period_days)
     by_commodity: dict[int, list] = {}
-    for row in get_region_prices(kode_daerah, since.isoformat()):
+    for row in get_region_prices(kode_daerah, since.isoformat(), jenis):
         by_commodity.setdefault(row["commodity_id"], []).append(row)
 
     changes = []

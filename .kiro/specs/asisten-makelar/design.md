@@ -9,6 +9,10 @@
 > - Koleksi 4 hari kerja terakhir, dua kali sehari, supaya data yang telat masuk ikut terisi.
 >   Lima kegagalan beruntun menghentikan putaran.
 > - Broadcast dibandingkan per pengguna; pesan yang sama tidak dikirim ulang.
+> - Grosir dan produsen dari `scraper/pihps.py`; daftar daerahnya di `config/bi_regions.py`.
+>   `commodities.jenis` memisahkan eceran, grosir, dan produsen, dan tiap jenis punya id
+>   komoditas sendiri, jadi perbandingan tidak mungkin tercampur. Kalkulator web memakai
+>   produsen sebagai harga beli dan grosir sebagai harga jual (sama-sama BI).
 > - Web statis lewat nginx: bot menulis `public/harga.json` (30 tanggal terakhir) secara
 >   atomik setelah koleksi. Tidak ada server aplikasi, jadi web tidak menyentuh database.
 > - Kode Siskaperbapo (`siskaperbapo.py`, `parser.py`, `url_builder.py`) disimpan tetapi

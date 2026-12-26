@@ -25,7 +25,7 @@ header{background:var(--terpal);color:#fff;padding-bottom:20px}
 .seg{display:flex}.seg button{border-radius:0;border-color:#ffffff66;background:transparent;color:#fff}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0;border-left:0}.seg button[aria-pressed=true]{background:#fff;color:#1238b0}
 #peta{display:block;width:100%;min-width:780px;height:auto}#peta path.a{stroke:#1238b0;stroke-width:.7;cursor:pointer}#peta path.a:hover{stroke:#fff;stroke-width:2}
 #peta .sel{fill:none;stroke:var(--kun);stroke-width:3;pointer-events:none}#peta .pv{fill:none;stroke:#0a1f6e;stroke-width:1.6;pointer-events:none}
-.leg{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:8px}.leg span{white-space:nowrap;flex:none}#pil{background:transparent;color:#fff;border-color:#ffffff66;margin-top:12px;text-align:left;font-weight:400}.leg i{height:12px;flex:0 1 260px;border-radius:6px}
+.leg{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:8px}.leg{flex-wrap:wrap}.leg span{white-space:nowrap;flex:none}.leg #l3{flex-basis:100%}#l3:empty{display:none}#pil{background:transparent;color:#fff;border-color:#ffffff66;margin-top:12px;text-align:left;font-weight:400}.leg i{height:12px;flex:0 1 260px;border-radius:6px}
 #tip{position:fixed;pointer-events:none;background:#11183a;color:#fff;padding:8px 12px;border-radius:8px;font-size:14px;z-index:9;display:none;max-width:240px}#tip b{display:block;font-size:18px}
 .two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
 .fil{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
@@ -55,10 +55,10 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mut)}footer a
   <div id="kom" class="scroll" role="group" aria-label="Pilih komoditas"></div>
   <div class="row">
     <div class="seg" id="mode" role="group" aria-label="Warna peta"><button data-m="h">Harga</button><button data-m="c">Naik/turun</button></div>
-    <select id="banding" aria-label="Dibanding tanggal"><option value="1">Dibanding data sebelumnya</option><option value="7">Dibanding seminggu lalu</option><option value="30">Dibanding 30 hari lalu</option></select>
+    <select id="jenis" aria-label="Jenis harga"><option value="eceran">Harga eceran</option><option value="grosir">Harga grosir</option><option value="produsen">Harga produsen</option></select><select id="banding" aria-label="Dibanding tanggal"><option value="1">Dibanding data sebelumnya</option><option value="7">Dibanding seminggu lalu</option><option value="30">Dibanding 30 hari lalu</option></select>
   </div>
   <div class="scroll" id="gs"><svg id="peta" role="img" aria-label="Peta harga per kabupaten/kota di Pulau Jawa. Data yang sama ada di daftar di bawah."></svg></div>
-  <div class="leg"><span id="l1"></span><i id="lb"></i><span id="l2"></span></div>
+  <div class="leg"><span id="l1"></span><i id="lb"></i><span id="l2"></span><span id="l3"></span></div>
   <button id="pil" aria-live="polite"></button>
 </div></header>
 <main>
@@ -73,7 +73,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mut)}footer a
 </div></section>
 <section class="band hit" id="hitung"><div class="in"><h2>Hitung untung antar daerah</h2><div class="two">
   <div class="jb">
-    <label>Beli di<select id="beli"></select></label><label>Jual di<select id="jual"></select></label>
+    <label><span id="bl">Beli di</span><select id="beli"></select></label><label><span id="jl">Jual di</span><select id="jual"></select></label>
     <label>Harga beli (Rp)<input id="hb" type="number" min="0" inputmode="numeric"></label><label>Harga jual (Rp)<input id="hj" type="number" min="0" inputmode="numeric"></label>
     <label><span>Ongkos per <span class="st">kg</span> (Rp)</span><input id="ong" type="number" min="0" inputmode="numeric" value="3000"></label><label>Susut (%)<input id="sus" type="number" min="0" max="99" inputmode="decimal" value="5"></label>
     <label><span>Jumlah (<span class="st">kg</span>)</span><input id="qty" type="number" min="0" inputmode="numeric" value="100"></label>
@@ -85,7 +85,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mut)}footer a
 <footer class="band"><div class="in">
   <p id="info"></p>
   <p>Angka adalah harga pantauan per kabupaten/kota, bukan harga tawar-menawar dan bukan harga per pasar. Harga yang menyimpang lebih dari 50% dari harga tengah Jawa ditandai “perlu dicek”.</p>
-  <p>Sumber harga: <a href="https://sp2kp.kemendag.go.id/">SP2KP Kementerian Perdagangan</a>. Data biasanya kosong pada akhir pekan dan hari libur. Batas wilayah: BPS (2020) via HDX, CC BY 3.0 IGO, disederhanakan; bukan batas resmi.</p>
+  <p>Harga eceran: <a href="https://sp2kp.kemendag.go.id/">SP2KP Kementerian Perdagangan</a>, biasanya kosong pada akhir pekan dan hari libur. Harga grosir dan produsen: <a href="https://www.bi.go.id/hargapangan">PIHPS Bank Indonesia</a>, hanya di sebagian daerah dan sering sama berhari-hari. Batas wilayah: BPS (2020) via HDX, CC BY 3.0 IGO, disederhanakan; bukan batas resmi.</p>
 </div></footer>
 <div id="tip"></div>
 <script>
@@ -95,8 +95,11 @@ const BL=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des
 // Filled from harga.json: ISO dates, their labels, day numbers and the last index.
 let I=[],T=[],Y=[],L=0;
 const PV={36:'Banten',31:'DKI Jakarta',32:'Jawa Barat',33:'Jawa Tengah',34:'DI Yogyakarta',35:'Jawa Timur'};
-const ORD=['Cabai Rawit Merah','Cabai Merah Keriting','Cabai Merah Besar','Bawang Merah','Bawang Putih Honan','Beras Medium','Beras Premium','Telur Ayam Ras','Daging Ayam Ras'];
-const S={k:'Cabai Rawit Merah',m:'h',b:'1',q:'',p:'',u:'mu',all:false,d:'3509',beli:'',jual:'',hb:'',hj:'',ong:'3000',sus:'5',qty:'100'};
+const ORD=['Cabai Rawit Merah','Cabai Merah Keriting','Cabai Merah Besar','Bawang Merah','Bawang Merah Ukuran Sedang','Bawang Putih Honan','Bawang Putih Ukuran Sedang','Beras Medium','Beras Kualitas Medium I','Beras Premium','Beras Kualitas Super I','Telur Ayam Ras','Telur Ayam Ras Segar','Daging Ayam Ras','Daging Ayam Ras Segar'];
+// Price types: retail comes from SP2KP; wholesale and producer both come from BI.
+const SRC={eceran:'SP2KP Kementerian Perdagangan',grosir:'PIHPS Bank Indonesia',produsen:'PIHPS Bank Indonesia'};
+let H={};
+const S={j:'eceran',k:'Cabai Rawit Merah',m:'h',b:'1',q:'',p:'',u:'mu',all:false,d:'3509',beli:'',jual:'',hb:'',hj:'',ong:'3000',sus:'5',qty:'100'};
 let G=[],D=[],N={},cur,V={},med=0,lo=0,hi=1;
 const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?n%2?s[n>>1]:(s[n/2-1]+s[n/2])/2:0};
 const at=(arr,q)=>arr[Math.round((arr.length-1)*q)];
@@ -110,8 +113,20 @@ const SQ=['#fff6db','#ffc98a','#f5803e','#d62f12','#8a0f08'],DV=['#0b8573','#8fd
 const lim=()=>{const a=Object.values(V).filter(v=>v.c!==null).map(v=>Math.abs(v.c)).sort((x,y)=>x-y);return Math.max(2,Math.ceil(at(a,.95)||0))};
 const warn=v=>med&&Math.abs(v.h-med)/med>.5;
 const chg=v=>v.c===null?'<span class="mut">belum ada pembanding</span>':Math.abs(v.c)<.05?'<span class="mut">tetap</span>':`<span class="${v.c>0?'up':'dn'}">${v.c>0?'▲':'▼'} ${Math.abs(v.c).toFixed(1).replace('.',',')}%</span>`;
+function pakai(j){S.j=j;const h=H[j];I=h.tanggal;T=I.map(tgl);Y=I.map(s=>Date.parse(s)/864e5);L=I.length-1;D=h.komoditas;
+  if(!D.some(c=>c.n===S.k))S.k=D[0].n;
+  $('kom').innerHTML=D.map(c=>`<button data-k="${esc(c.n)}">${esc(c.n)}</button>`).join('');
+  $('info').textContent=`Harga ${j} ${T[0]} sampai ${T[L]} ${I[L].slice(0,4)}, terakhir diperiksa ${tgl(H.cek.slice(0,10))} pukul ${H.cek.slice(11,16).replace(':','.')} WIB.`}
+// Prices for the calculator, at most two weeks older than the newest date.
+let HB={},HJ={},bj='',jj='';
+function terbaru(j,n){const h=H[j],c=h?.komoditas.find(c=>c.n===n),o={};if(!c)return o;const y=h.tanggal.map(s=>Date.parse(s)/864e5),l=y.length-1;
+  for(const k in c.p)for(let i=l;i>=0&&y[l]-y[i]<=14;i--)if(c.p[k][i]){o[k]=c.p[k][i];break}return o}
+function sisi(){bj=jj=S.j;HB=HJ=terbaru(S.j,S.k);
+  if(S.j!=='eceran'){const p=terbaru('produsen',S.k),g=terbaru('grosir',S.k);if(Object.keys(p).length&&Object.keys(g).length){HB=p;HJ=g;bj='produsen';jj='grosir'}}
+  const op=o=>Object.keys(o).map(k=>[k,N[k]]).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
+  $('beli').innerHTML=op(HB);$('jual').innerHTML=op(HJ);$('bl').textContent=`Beli di (${bj})`;$('jl').textContent=`Jual di (${jj})`}
 function hitungV(){cur=D.find(c=>c.n===S.k);V={};for(const g of G){const v=val(cur,g.k);if(v)V[g.k]=v}
-  const h=Object.values(V).map(v=>v.h).sort((a,b)=>a-b);med=median(h);lo=at(h,.05);hi=Math.max(at(h,.95),lo+1)}
+  const h=Object.values(V).map(v=>v.h).sort((a,b)=>a-b);med=median(h);lo=at(h,.05)||0;hi=Math.max(at(h,.95),lo+1)}
 const sorted=()=>Object.keys(V).sort((a,b)=>V[a].h-V[b].h);
 function baru(){const vs=Object.values(V),n=vs.filter(v=>v.i===L).length;
   return n?`data ${T[L]} ${I[L].slice(0,4)} dari ${n} kabupaten/kota${vs.length>n?`, ${vs.length-n} lainnya memakai data sebelumnya`:''}.`:`data terakhir ${T[Math.max(...vs.map(v=>v.i))]}.`}
@@ -119,7 +134,7 @@ function atas(){const s=sorted(),a=s[0],z=s[s.length-1];
   $('jdl').textContent=`${S.k}: ${rp(V[a].h)} di ${N[a]}, ${rp(V[z].h)} di ${N[z]}`;
   const up=Object.values(V).filter(v=>v.c>.05).length,dn=Object.values(V).filter(v=>v.c<-.05).length;
   const ada=Object.values(V).some(v=>Number.isFinite(v.c));
-  $('sub').textContent=`Per ${cur.s}, ${baru()} Harga tengah ${rp(med)}. ${ada?`${{1:'Dibanding data sebelumnya',7:'Dibanding seminggu lalu',30:'Dibanding 30 hari lalu'}[S.b]}: ${up} daerah naik, ${dn} turun.`:{1:'Belum ada data sebelumnya untuk dibandingkan.',7:'Belum ada data seminggu lalu untuk dibandingkan.',30:'Belum ada data 30 hari lalu untuk dibandingkan.'}[S.b]}`;
+  $('sub').textContent=`Harga ${S.j} per ${cur.s}, ${baru()} Harga tengah ${rp(med)}. ${ada?`${{1:'Dibanding data sebelumnya',7:'Dibanding seminggu lalu',30:'Dibanding 30 hari lalu'}[S.b]}: ${up} daerah naik, ${dn} turun.`:{1:'Belum ada data sebelumnya untuk dibandingkan.',7:'Belum ada data seminggu lalu untuk dibandingkan.',30:'Belum ada data 30 hari lalu untuk dibandingkan.'}[S.b]}`;
   $('kom').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.k));
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.m))}
 function peta(){const M=lim();$('peta').querySelectorAll('.a').forEach(p=>{const v=V[p.dataset.k];
@@ -127,12 +142,15 @@ function peta(){const M=lim();$('peta').querySelectorAll('.a').forEach(p=>{const
   const g=G.find(x=>x.k===S.d);$('peta').querySelector('.sel').setAttribute('d',g.d);
   $('lb').style.background=`linear-gradient(90deg,${S.m==='h'?SQ:DV})`;
   $('l1').textContent=S.m==='h'?`≤ ${rp(lo)}`:`turun ${M}%+`;$('l2').textContent=S.m==='h'?`≥ ${rp(hi)}`:`naik ${M}%+`}
-function daftar(){let ks=sorted().filter(k=>(!S.p||k.startsWith(S.p))&&N[k].toLowerCase().includes(S.q.trim().toLowerCase()));
+function daftar(){$('l3').textContent=Object.keys(V).length<G.length?'Abu-abu: tidak ada data':'';
+  let ks=sorted().filter(k=>(!S.p||k.startsWith(S.p))&&N[k].toLowerCase().includes(S.q.trim().toLowerCase()));
   if(S.u==='ma')ks.reverse();if(S.u==='na'||S.u==='tu'){ks=ks.filter(k=>V[k].c!==null).sort((a,b)=>V[b].c-V[a].c);if(S.u==='tu')ks.reverse()}
   const mx=Math.max(...Object.values(V).map(v=>v.h)),n=S.all?ks.length:Math.min(12,ks.length);
   $('daftar').innerHTML=ks.slice(0,n).map(k=>{const v=V[k];return`<li><button data-k="${k}" aria-pressed="${k===S.d}" style="--w:${v.h/mx*100}%"><span>${esc(N[k])}<small>${PV[k.slice(0,2)]}${v.i<L?', data '+T[v.i]:''}${warn(v)?', perlu dicek':''}</small></span><b>${rp(v.h)}</b><span class="ch">${chg(v)}</span></button></li>`}).join('')||'<li class="mut">Tidak ada daerah yang cocok. Coba kata lain atau pilih semua provinsi.</li>';
   $('semua').hidden=ks.length<=12;$('semua').textContent=S.all?'Tampilkan 12 saja':`Tampilkan semua ${ks.length} daerah`}
-function tren(hx){const s=$('tren'),W=s.clientWidth,H=210,a=(cur.p[S.d]||[]),m=T.map((_,i)=>median(G.map(g=>(cur.p[g.k]||[])[i]).filter(Boolean)));
+function tren(hx){const s=$('tren'),W=s.clientWidth,H=210,a=(cur.p[S.d]||[]),hr=T.map((_,i)=>G.map(g=>(cur.p[g.k]||[])[i]).filter(Boolean)),
+  // Skip days when under half of the regions reported: their median is not comparable.
+  pn=Math.max(...hr.map(h=>h.length)),m=hr.map(h=>h.length*2>=pn?median(h):0);
   const all=[...a,...m].filter(Boolean);if(!W||!all.length){s.innerHTML='';return}
   let mn=Math.min(...all),mxx=Math.max(...all);const pad=(mxx-mn||mxx*.1)*.18;mn-=pad;mxx+=pad;
   const l=8,r=W-8,x=i=>l+(r-l)*i/L,y=v=>H-30-(H-56)*(v-mn)/(mxx-mn);
@@ -140,34 +158,37 @@ function tren(hx){const s=$('tren'),W=s.clientWidth,H=210,a=(cur.p[S.d]||[]),m=T
   const i=hx??L;
   s.innerHTML=`<path d="${ln(m)}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="4 5"/><path d="${ln(a)}" fill="none" stroke="var(--up)" stroke-width="3" stroke-linejoin="round"/>`+a.map((v,j)=>v&&(T.length<13||j===i)?`<circle cx="${x(j)}" cy="${y(v)}" r="4" fill="var(--up)" stroke="var(--bg)" stroke-width="2"/>`:'').join('')
   +(hx!=null?`<line x1="${x(i)}" x2="${x(i)}" y1="24" y2="${H-26}" stroke="var(--mut)"/>`:'')
-  +`<text x="${l}" y="14">${T[i]}: ${a[i]?rp(a[i]):'tidak ada data'} (garis merah), tengah Jawa ${rp(m[i])} (putus-putus)</text><text x="${l}" y="${H-6}">${T[0]}</text><text x="${r}" y="${H-6}" text-anchor="end">${T[L]}</text>`;
-  if(W<430)s.querySelector('text').textContent=`${T[i]}: ${a[i]?rp(a[i]):'–'}, tengah Jawa ${rp(m[i])}`;
+  +`<text x="${l}" y="14">${T[i]}: ${a[i]?rp(a[i]):'tidak ada data'} (garis merah), tengah Jawa ${m[i]?rp(m[i]):'belum cukup data'} (putus-putus)</text><text x="${l}" y="${H-6}">${T[0]}</text><text x="${r}" y="${H-6}" text-anchor="end">${T[L]}</text>`;
+  if(W<430)s.querySelector('text').textContent=`${T[i]}: ${a[i]?rp(a[i]):'–'}, tengah Jawa ${m[i]?rp(m[i]):'–'}`;
   s.setAttribute('aria-label',`Tren ${S.k} di ${N[S.d]}: `+T.map((t,j)=>t+' '+(a[j]?rp(a[j]):'kosong')).join(', '))}
 function detail(){const v=V[S.d];$('pil').textContent=`${N[S.d]}: ${v?rp(v.h)+(v.c===null?'':Math.abs(v.c)<.05?', tetap':`, ${v.c>0?'naik':'turun'} ${Math.abs(v.c).toFixed(1).replace('.',',')}%`):'belum ada data'}. Lihat tren`;$('dn').textContent=N[S.d];$('dh').textContent=v?`${rp(v.h)}/${cur.s}`:'Belum ada data';
-  $('dc').innerHTML=v?`${esc(S.k)}. ${chg(v)}${v.o?` dari ${rp(v.o)} (${T[v.j]})`:''}.${v.i<L?' Data terakhir '+T[v.i]+'.':''}${warn(v)?' <b class="up">Perlu dicek:</b> jauh dari harga tengah Jawa.':''}`:esc(S.k);
-  $('bBeli').disabled=$('bJual').disabled=!v;
+  $('dc').innerHTML=v?`Harga ${S.j} ${esc(S.k)}. ${chg(v)}${v.o?` dari ${rp(v.o)} (${T[v.j]})`:''}.${v.i<L?' Data terakhir '+T[v.i]+'.':''}${warn(v)?' <b class="up">Perlu dicek:</b> jauh dari harga tengah Jawa.':''}`:`${esc(SRC[S.j])} tidak punya harga ${S.j} ${esc(S.k)} di sini.`;
+  $('bBeli').disabled=!HB[S.d];$('bJual').disabled=!HJ[S.d];
   $('dt').innerHTML=D.map(c=>{const w=val(c,S.d),m=median(G.map(g=>val(c,g.k)?.h).filter(Boolean));return`<tr><td>${esc(c.n)}</td><td>${w?rp(w.h):'–'}</td><td class="mut">${rp(m)}</td></tr>`}).join('');tren()}
-function pasangan(){const s=sorted().filter(k=>!warn(V[k]));S.beli=s[0];S.jual=s[s.length-1];S.hb=''+V[S.beli].h;S.hj=''+V[S.jual].h}
+function pasangan(){const wajar=o=>{const m=median(Object.values(o));return Object.keys(o).filter(k=>Math.abs(o[k]-m)/m<=.5).sort((a,b)=>o[a]-o[b])};
+  sisi();const b=wajar(HB),j=wajar(HJ);S.beli=b[0]??'';S.jual=j[j.length-1]??'';S.hb=''+(HB[S.beli]??'');S.hj=''+(HJ[S.jual]??'')}
 function kalk(){for(const i of['beli','jual','hb','hj','ong','sus','qty'])if($(i).value!==S[i])$(i).value=S[i];
   document.querySelectorAll('.st').forEach(e=>e.textContent=cur.s);
   const[b,j,o,s,q]=['hb','hj','ong','sus','qty'].map(i=>S[i]===''?NaN:+S[i]);
-  $('rl').textContent=`${S.k}, ${N[S.beli]} ke ${N[S.jual]}`;
+  $('rl').textContent=S.beli&&S.jual?`${S.k}, ${N[S.beli]} ke ${N[S.jual]}`:S.k;
   if(![b,j,o,s,q].every(v=>v>=0)||!b||!j||!q||s>=100){$('ru').textContent='–';$('ru').className='big';$('rd').innerHTML='';$('rc').textContent='Isi semua kolom dengan angka. Harga dan jumlah harus lebih dari 0, susut di bawah 100%.';return}
   const mo=b+o,u=j*(1-s/100)-mo,sg=v=>(v<0?'−':'')+rp(Math.abs(v));
   $('ru').textContent=`${sg(u*q)}`;$('ru').className='big '+(u>0?'dn':'up');
   $('rd').innerHTML=[['Untung bersih per '+cur.s,sg(u)],['Total modal',rp(mo*q)],['Untung dari modal',(u/mo*100).toFixed(1).replace('.',',').replace('-','−')+'%'],['Harga jual impas',rp(mo/(1-s/100))]].map(([a,c])=>`<dt>${a}</dt><dd>${c}</dd>`).join('');
   $('rc').textContent=u>0?'Perkiraan untung bersih setelah ongkos dan susut. Cek harga asli sebelum membeli.':'Dengan angka ini belum untung. Coba daerah lain atau turunkan ongkos.'}
-function semua(){hitungV();atas();peta();daftar();detail();kalk()}
+function semua(){hitungV();sisi();atas();peta();daftar();detail();kalk()}
 function pilih(k,go){S.d=k;peta();daftar();detail();if(go&&innerWidth<=820)$('det').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 function mulai(old){Object.assign(S,old||{});
-  $('kom').innerHTML=D.map(c=>`<button data-k="${esc(c.n)}">${esc(c.n)}</button>`).join('');
+  if(!H[S.j])S.j='eceran';pakai(S.j);
+  for(const o of[...$('jenis').options])if(!H[o.value])o.remove();
+  $('jenis').hidden=$('jenis').options.length<2;$('jenis').value=S.j;
   $('prov').innerHTML='<option value="">Semua provinsi</option>'+Object.entries(PV).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
-  $('beli').innerHTML=$('jual').innerHTML=G.map(g=>[g.k,N[g.k]]).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
   $('cari').value=S.q;$('prov').value=S.p;$('urut').value=S.u;$('banding').value=S.b;
   hitungV();if(!S.beli)pasangan();semua();
   const gs=$('gs');gs.scrollLeft=(G.find(g=>g.k===S.d).c[0]/1000)*$('peta').clientWidth-gs.clientWidth/2;
   $('kom').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.k=b.dataset.k;hitungV();pasangan();semua()});
   $('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.m=b.dataset.m;atas();peta()}});
+  $('jenis').addEventListener('change',e=>{pakai(e.target.value);hitungV();pasangan();semua()});
   $('banding').addEventListener('change',e=>{S.b=e.target.value;semua()});
   $('cari').addEventListener('input',e=>{S.q=e.target.value;daftar()});$('prov').addEventListener('change',e=>{S.p=e.target.value;daftar()});$('urut').addEventListener('change',e=>{S.u=e.target.value;daftar()});
   $('pil').addEventListener('click',()=>$('det').scrollIntoView());
@@ -177,7 +198,7 @@ function mulai(old){Object.assign(S,old||{});
   const tip=$('tip');$('peta').addEventListener('pointermove',e=>{const k=e.target.dataset.k;if(!k||e.pointerType==='touch'){tip.style.display='none';return}const v=V[k];tip.innerHTML=`<b>${v?rp(v.h):'Belum ada data'}</b>${esc(N[k])}${v&&v.c!==null?`, ${v.c>0?'naik':v.c<0?'turun':'tetap'} ${v.c?Math.abs(v.c).toFixed(1).replace('.',',')+'%':''}`:''}`;tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-250)+'px';tip.style.top=e.clientY+14+'px'});
   $('peta').addEventListener('pointerleave',()=>tip.style.display='none');
   $('tren').addEventListener('pointermove',e=>{const r=$('tren').getBoundingClientRect();tren(Math.max(0,Math.min(L,Math.round((e.clientX-r.left-8)/(r.width-16)*L))))});$('tren').addEventListener('pointerleave',()=>tren());
-  const set=(w,k)=>{S[w]=k;S[w==='beli'?'hb':'hj']=V[k]?''+V[k].h:'';kalk()};
+  const set=(w,k)=>{S[w]=k;S[w==='beli'?'hb':'hj']=''+((w==='beli'?HB:HJ)[k]??'');kalk()};
   $('beli').addEventListener('change',e=>set('beli',e.target.value));$('jual').addEventListener('change',e=>set('jual',e.target.value));
   $('bBeli').addEventListener('click',()=>{set('beli',S.d);$('hitung').scrollIntoView()});$('bJual').addEventListener('click',()=>{set('jual',S.d);$('hitung').scrollIntoView()});
   for(const i of['hb','hj','ong','sus','qty'])$(i).addEventListener('input',e=>{S[i]=e.target.value;kalk()});
@@ -185,9 +206,8 @@ function mulai(old){Object.assign(S,old||{});
   self.claude?.hot?.snapshot(()=>({...S}))}
 Promise.all(['wilayah.json','harga.json'].map(u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.json()}))).then(([g,h])=>{
   G=g.filter(x=>x.k!=='prov');
-  I=h.tanggal;T=I.map(tgl);Y=I.map(s=>Date.parse(s)/864e5);L=I.length-1;
-  $('info').textContent=`Data ${T[0]} sampai ${T[L]} ${I[L].slice(0,4)}, terakhir diperiksa ${tgl(h.diperbarui.slice(0,10))} pukul ${h.diperbarui.slice(11,16).replace(':','.')} WIB.`;
-  D=h.komoditas.sort((a,b)=>(ORD.indexOf(a.n)+1||99)-(ORD.indexOf(b.n)+1||99));
+  const urut=t=>({tanggal:t.tanggal,komoditas:t.komoditas.sort((a,b)=>(ORD.indexOf(a.n)+1||99)-(ORD.indexOf(b.n)+1||99))});
+  H={cek:h.diperbarui,eceran:urut(h)};for(const j in h.bi||{})if(SRC[j]&&h.bi[j].tanggal.length)H[j]=urut(h.bi[j]);
   for(const x of G)N[x.k]=x.n;
   $('peta').setAttribute('viewBox','0 0 1000 323');
   $('peta').innerHTML=G.map(x=>`<path class="a" data-k="${esc(x.k)}" d="${esc(x.d)}"/>`).join('')+`<path class="pv" d="${esc(g.find(x=>x.k==='prov').d)}"/><path class="sel"/>`;

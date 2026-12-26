@@ -6,11 +6,13 @@ from datetime import date
 from statistics import median
 
 from config.constants import (
-    DATA_SOURCE,
+    DATA_SOURCES,
     DEFAULT_COMMODITY_EMOJI,
     KOMODITAS_EMOJI_MAP,
+    PRICE_TYPE_LABELS,
     SAFE_TELEGRAM_MESSAGE_LIMIT,
 )
+from config.bi_regions import BI_REGIONS
 from config.regions import PROVINCES, REGIONS
 from config.settings import WEB_URL
 from src.services.analytics import PriceChange, is_outlier
@@ -50,7 +52,9 @@ def format_change(change: PriceChange) -> str:
 def format_harga_message(kode_daerah: str, changes: list[PriceChange]) -> str:
     """Format the latest prices of a region."""
     newest = max(change.tanggal for change in changes)
-    lines = [f"💰 {REGIONS[kode_daerah]}, data {format_date(newest)}", ""]
+    jenis = changes[0].jenis
+    label = PRICE_TYPE_LABELS[jenis]
+    lines = [f"💰 {label} {REGIONS[kode_daerah]}, data {format_date(newest)}", ""]
     for change in changes:
         stale = ""
         if change.tanggal != newest:
@@ -65,7 +69,23 @@ def format_harga_message(kode_daerah: str, changes: list[PriceChange]) -> str:
     lines.append("")
     if compared:
         lines.append(f"Dibanding data {format_date(max(compared))}")
-    lines.append(f"Sumber: {DATA_SOURCE}. Harga pantauan, bukan harga tawar.")
+    lines.append(f"Sumber: {DATA_SOURCES[jenis]}. Harga pantauan, bukan harga tawar.")
+    return "\n".join(lines)
+
+
+def format_no_bi_data(kode_daerah: str, jenis: str) -> str:
+    """Explain a missing BI price and name the covered regions nearby."""
+    label = PRICE_TYPE_LABELS[jenis]
+    province = kode_daerah[:2]
+    if kode_daerah in BI_REGIONS[jenis]:
+        return f"⏳ {label} {REGIONS[kode_daerah]} belum tersedia dalam 30 hari ini."
+    nearby = [REGIONS[kode] for kode in BI_REGIONS[jenis] if kode[:2] == province]
+    lines = [
+        f"❌ Bank Indonesia tidak memantau {label.lower()} {REGIONS[kode_daerah]}."
+    ]
+    if nearby:
+        lines += ["", f"Yang ada di {PROVINCES[province]}: {', '.join(nearby)}."]
+    lines += ["", "Bandingkan antar daerah lewat /termurah."]
     return "\n".join(lines)
 
 
@@ -84,7 +104,8 @@ def format_comparison_message(rows: list[PriceChange], kode_provinsi: str) -> st
     count = min(5, len(rows) // 2) or 1
     province = [row for row in rows if row.kode_daerah.startswith(kode_provinsi)]
     parts = [
-        f"📊 {rows[0].komoditas} per {rows[0].satuan}, "
+        f"📊 {PRICE_TYPE_LABELS[rows[0].jenis]} {rows[0].komoditas} "
+        f"per {rows[0].satuan}, "
         f"data {format_date(rows[0].tanggal)}",
         f"{len(rows)} daerah di Jawa, harga tengah {middle}",
         "",
@@ -100,7 +121,7 @@ def format_comparison_message(rows: list[PriceChange], kode_provinsi: str) -> st
             f"Termurah di {PROVINCES[kode_provinsi]}: "
             f"{REGIONS[province[0].kode_daerah]}, {format_rupiah(province[0].harga)}",
         ]
-    parts += ["", f"Sumber: {DATA_SOURCE}"]
+    parts += ["", f"Sumber: {DATA_SOURCES[rows[0].jenis]}"]
     if WEB_URL:
         parts.append(f"Peta dan daftar lengkap: {WEB_URL}")
     return "\n".join(parts)

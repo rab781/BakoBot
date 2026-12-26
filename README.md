@@ -3,9 +3,16 @@
 Bot Telegram harga bahan pokok untuk 119 kabupaten/kota di Pulau Jawa: harga terbaru,
 perubahan dari hari sebelumnya, dan perbandingan antar daerah.
 
-Sumber data: SP2KP Kementerian Perdagangan (17 komoditas, satu harga per kabupaten/kota).
-Data biasanya kosong pada akhir pekan dan hari libur; bot memakai data terakhir yang ada.
-Alamat datanya tidak berdokumentasi resmi, jadi bisa berubah sewaktu-waktu.
+| Harga | Sumber | Cakupan |
+|---|---|---|
+| Eceran | SP2KP Kementerian Perdagangan | 119 kabupaten/kota, 17 komoditas |
+| Grosir (pedagang besar) | PIHPS Bank Indonesia | 23 kabupaten/kota, 21 komoditas |
+| Produsen | PIHPS Bank Indonesia | 67 kabupaten/kota, 20 komoditas |
+
+Eceran biasanya kosong pada akhir pekan dan hari libur; bot memakai data terakhir yang ada.
+Harga BI sering sama berhari-hari. Eceran tidak dibandingkan dengan harga BI karena beda
+sumber dan beda jenis barang. Alamat data keduanya tidak berdokumentasi resmi, jadi bisa
+berubah sewaktu-waktu.
 
 ## Menjalankan
 
@@ -49,7 +56,8 @@ baru secara otomatis. Tabel `price_history` lama tidak diubah.
 ## Command
 
 - `/start`, `/daerah` untuk memilih provinsi dan kabupaten/kota.
-- `/cek` untuk harga terbaru, dibanding data sebelumnya, 7 hari, atau 30 hari.
+- `/cek` untuk harga eceran, grosir, atau produsen, dibanding data sebelumnya, 7 hari, atau
+  30 hari.
 - `/termurah [komoditas]` untuk membandingkan harga se-Jawa.
 - `/stop` untuk berhenti berlangganan, `/help` untuk bantuan.
 

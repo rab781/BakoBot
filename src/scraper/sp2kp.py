@@ -30,6 +30,7 @@ class PriceRecord:
     kode_daerah: str
     tanggal: str
     harga: int
+    jenis: str = "eceran"
 
 
 def _post_json(form: dict[str, str]) -> Any:

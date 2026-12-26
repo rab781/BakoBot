@@ -13,6 +13,8 @@ MESSAGES = {
         "/help - Tampilkan bantuan\n"
         "/cek - Harga eceran, grosir, dan produsen di daerah Anda\n"
         "/termurah - Bandingkan harga antar daerah (misal: /termurah bawang merah)\n"
+        "/peluang - Cari daerah beli dan jual yang untung\n"
+        "/atur - Atur ongkos, susut, dan jangkauan untuk /peluang\n"
         "/daerah - Pilih atau ganti daerah\n"
         "/stop - Berhenti menerima update otomatis"
     ),

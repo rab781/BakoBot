@@ -56,10 +56,10 @@ Sebagai makelar, saya ingin melihat hanya barang yang saya perlukan.
 4. IF Telegram meminta menunggu (rate limit), THEN THE SYSTEM SHALL menunggu lalu mengirim ulang.
 
 ## R8. Peluang beli di A, jual di B
-1. WHEN pengguna mengirim `/peluang`, THE SYSTEM SHALL menampilkan 5 pasangan pasar dengan untung bersih tertinggi.
+1. WHEN pengguna mengirim `/peluang`, THE SYSTEM SHALL menampilkan maksimal 5 pasangan daerah (satu per komoditas) dengan persentase untung bersih tertinggi.
 2. THE SYSTEM SHALL menghitung untung bersih setelah ongkos per satuan dan persentase susut.
 3. THE SYSTEM SHALL hanya memakai daerah jangkauan yang dipilih pengguna.
-4. THE SYSTEM SHALL hanya membandingkan komoditas, satuan, dan tanggal data yang sama.
+4. THE SYSTEM SHALL hanya membandingkan komoditas, satuan, dan sumber yang sama, dengan tanggal data berjarak maksimal 7 hari, dan menandai serta menaruh di bawah harga yang tetap lebih dari 14 hari.
 5. IF harga menyimpang lebih dari 50% dari median, THEN THE SYSTEM SHALL menandainya "perlu dicek" dan tidak memeringkatnya.
 6. IF tidak ada untung bersih positif, THEN THE SYSTEM SHALL mengatakannya apa adanya.
 7. THE SYSTEM SHALL menulis bahwa angka adalah estimasi dari harga pantauan.

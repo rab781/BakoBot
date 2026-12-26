@@ -30,7 +30,7 @@ def get_connection() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def init_db() -> None:
@@ -94,6 +94,16 @@ def init_db() -> None:
             CREATE TABLE IF NOT EXISTS broadcast_state (
                 chat_id INTEGER PRIMARY KEY,
                 sidik TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_settings (
+                chat_id INTEGER PRIMARY KEY,
+                ongkos INTEGER,
+                susut_persen REAL,
+                provinsi TEXT
             )
             """
         )
@@ -289,6 +299,51 @@ def get_prices_since(since: str) -> list[dict[str, Any]]:
             (since,),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def get_type_prices(jenis: str, since: str) -> list[dict[str, Any]]:
+    """Get all prices of one type since a date, for all regions."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT p.commodity_id, c.nama AS komoditas, c.satuan, c.jenis,
+                   p.kode_daerah, p.tanggal, p.harga
+            FROM commodities c JOIN prices p ON p.commodity_id = c.id
+            WHERE c.jenis = ? AND p.tanggal >= ?
+            """,
+            (jenis, since),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_user_settings(chat_id: int) -> dict[str, Any] | None:
+    """Get broker settings; unset values are None."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM user_settings WHERE chat_id = ?", (chat_id,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def update_user_settings(
+    chat_id: int,
+    ongkos: int | None = None,
+    susut_persen: float | None = None,
+    provinsi: str | None = None,
+) -> None:
+    """Store the given broker settings and keep the others."""
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO user_settings (chat_id, ongkos, susut_persen, provinsi)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(chat_id) DO UPDATE SET
+                ongkos = COALESCE(excluded.ongkos, ongkos),
+                susut_persen = COALESCE(excluded.susut_persen, susut_persen),
+                provinsi = COALESCE(excluded.provinsi, provinsi)
+            """,
+            (chat_id, ongkos, susut_persen, provinsi),
+        )
 
 
 def get_commodities(jenis: str = "eceran") -> list[dict[str, Any]]:

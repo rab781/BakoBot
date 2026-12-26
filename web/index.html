@@ -85,7 +85,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mut)}footer a
 <footer class="band"><div class="in">
   <p id="info"></p>
   <p>Angka adalah harga pantauan per kabupaten/kota, bukan harga tawar-menawar dan bukan harga per pasar. Harga yang menyimpang lebih dari 50% dari harga tengah Jawa ditandai “perlu dicek”.</p>
-  <p>Harga eceran: <a href="https://sp2kp.kemendag.go.id/">SP2KP Kementerian Perdagangan</a>, biasanya kosong pada akhir pekan dan hari libur. Harga grosir dan produsen: <a href="https://www.bi.go.id/hargapangan">PIHPS Bank Indonesia</a>, hanya di sebagian daerah dan sering sama berhari-hari. Batas wilayah: BPS (2020) via HDX, CC BY 3.0 IGO, disederhanakan; bukan batas resmi.</p>
+  <p>Harga eceran: <a href="https://sp2kp.kemendag.go.id/">SP2KP Kementerian Perdagangan</a>, biasanya kosong pada akhir pekan dan hari libur. Harga grosir dan produsen: <a href="https://www.bi.go.id/hargapangan">PIHPS Bank Indonesia</a>, hanya di sebagian daerah. Harga grosir berganti kira-kira tiap minggu, produsen kira-kira tiap bulan. Batas wilayah: BPS (2020) via HDX, CC BY 3.0 IGO, disederhanakan; bukan batas resmi.</p>
 </div></footer>
 <div id="tip"></div>
 <script>
@@ -121,6 +121,10 @@ function pakai(j){S.j=j;const h=H[j];I=h.tanggal;T=I.map(tgl);Y=I.map(s=>Date.pa
 let HB={},HJ={},bj='',jj='';
 function terbaru(j,n){const h=H[j],c=h?.komoditas.find(c=>c.n===n),o={};if(!c)return o;const y=h.tanggal.map(s=>Date.parse(s)/864e5),l=y.length-1;
   for(const k in c.p)for(let i=l;i>=0&&y[l]-y[i]<=14;i--)if(c.p[k][i]){o[k]=c.p[k][i];break}return o}
+// Label of the date since when a price is the same, if that is over two weeks.
+function lama(j,k){const h=H[j],a=h?.komoditas.find(c=>c.n===S.k)?.p[k];if(!a)return'';let e=a.length-1;while(e>=0&&!a[e])e--;let i=e;
+  for(let x=e-1;x>=0&&(!a[x]||a[x]===a[e]);x--)if(a[x])i=x;
+  return e>=0&&Date.parse(h.tanggal[e])-Date.parse(h.tanggal[i])>14*864e5?tgl(h.tanggal[i]):''}
 function sisi(){bj=jj=S.j;HB=HJ=terbaru(S.j,S.k);
   if(S.j!=='eceran'){const p=terbaru('produsen',S.k),g=terbaru('grosir',S.k);if(Object.keys(p).length&&Object.keys(g).length){HB=p;HJ=g;bj='produsen';jj='grosir'}}
   const op=o=>Object.keys(o).map(k=>[k,N[k]]).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
@@ -165,8 +169,8 @@ function detail(){const v=V[S.d];$('pil').textContent=`${N[S.d]}: ${v?rp(v.h)+(v
   $('dc').innerHTML=v?`Harga ${S.j} ${esc(S.k)}. ${chg(v)}${v.o?` dari ${rp(v.o)} (${T[v.j]})`:''}.${v.i<L?' Data terakhir '+T[v.i]+'.':''}${warn(v)?' <b class="up">Perlu dicek:</b> jauh dari harga tengah Jawa.':''}`:`${esc(SRC[S.j])} tidak punya harga ${S.j} ${esc(S.k)} di sini.`;
   $('bBeli').disabled=!HB[S.d];$('bJual').disabled=!HJ[S.d];
   $('dt').innerHTML=D.map(c=>{const w=val(c,S.d),m=median(G.map(g=>val(c,g.k)?.h).filter(Boolean));return`<tr><td>${esc(c.n)}</td><td>${w?rp(w.h):'–'}</td><td class="mut">${rp(m)}</td></tr>`}).join('');tren()}
-function pasangan(){const wajar=o=>{const m=median(Object.values(o));return Object.keys(o).filter(k=>Math.abs(o[k]-m)/m<=.5).sort((a,b)=>o[a]-o[b])};
-  sisi();const b=wajar(HB),j=wajar(HJ);S.beli=b[0]??'';S.jual=j[j.length-1]??'';S.hb=''+(HB[S.beli]??'');S.hj=''+(HJ[S.jual]??'')}
+function pasangan(){const wajar=(o,s)=>{const baru=Object.keys(o).filter(k=>!lama(s,k)),m=median((baru.length>4?baru:Object.keys(o)).map(k=>o[k])),w=(baru.length?baru:Object.keys(o));return w.filter(k=>Math.abs(o[k]-m)/m<=.5).sort((a,b)=>o[a]-o[b])};
+  sisi();const b=wajar(HB,bj),j=wajar(HJ,jj);S.beli=b[0]??'';S.jual=j[j.length-1]??'';S.hb=''+(HB[S.beli]??'');S.hj=''+(HJ[S.jual]??'')}
 function kalk(){for(const i of['beli','jual','hb','hj','ong','sus','qty'])if($(i).value!==S[i])$(i).value=S[i];
   document.querySelectorAll('.st').forEach(e=>e.textContent=cur.s);
   const[b,j,o,s,q]=['hb','hj','ong','sus','qty'].map(i=>S[i]===''?NaN:+S[i]);
@@ -175,7 +179,8 @@ function kalk(){for(const i of['beli','jual','hb','hj','ong','sus','qty'])if($(i
   const mo=b+o,u=j*(1-s/100)-mo,sg=v=>(v<0?'−':'')+rp(Math.abs(v));
   $('ru').textContent=`${sg(u*q)}`;$('ru').className='big '+(u>0?'dn':'up');
   $('rd').innerHTML=[['Untung bersih per '+cur.s,sg(u)],['Total modal',rp(mo*q)],['Untung dari modal',(u/mo*100).toFixed(1).replace('.',',').replace('-','−')+'%'],['Harga jual impas',rp(mo/(1-s/100))]].map(([a,c])=>`<dt>${a}</dt><dd>${c}</dd>`).join('');
-  $('rc').textContent=u>0?'Perkiraan untung bersih setelah ongkos dan susut. Cek harga asli sebelum membeli.':'Dengan angka ini belum untung. Coba daerah lain atau turunkan ongkos.'}
+  const tua=[['beli',HB,bj,S.beli,S.hb],['jual',HJ,jj,S.jual,S.hj]].filter(x=>+x[4]===x[1][x[3]]).map(x=>[x[0],lama(x[2],x[3])]).filter(x=>x[1]).map(x=>`Harga ${x[0]} tidak berubah sejak ${x[1]}, mungkin belum diperbarui.`);
+  $('rc').textContent=[...tua,u>0?'Perkiraan untung bersih setelah ongkos dan susut. Cek harga asli sebelum membeli.':'Dengan angka ini belum untung. Coba daerah lain atau turunkan ongkos.'].join(' ')}
 function semua(){hitungV();sisi();atas();peta();daftar();detail();kalk()}
 function pilih(k,go){S.d=k;peta();daftar();detail();if(go&&innerWidth<=820)$('det').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 function mulai(old){Object.assign(S,old||{});

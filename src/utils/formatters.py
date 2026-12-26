@@ -16,6 +16,8 @@ from config.bi_regions import BI_REGIONS
 from config.regions import PROVINCES, REGIONS
 from config.settings import WEB_URL
 from src.services.analytics import PriceChange, is_outlier
+from src.services.opportunity import MODES, OpportunityResult
+from src.services.preferences import Preferences
 
 
 def get_emoji_for_commodity(name: str) -> str:
@@ -125,6 +127,97 @@ def format_comparison_message(rows: list[PriceChange], kode_provinsi: str) -> st
     if WEB_URL:
         parts.append(f"Peta dan daftar lengkap: {WEB_URL}")
     return "\n".join(parts)
+
+
+def format_percent(value: float) -> str:
+    """Format a percentage with at most one decimal, Indonesian style."""
+    return f"{value:.1f}".removesuffix(".0").replace(".", ",") + "%"
+
+
+def _province_names(prefs: Preferences) -> str:
+    return ", ".join(name for code, name in PROVINCES.items() if code in prefs.provinsi)
+
+
+def format_settings_message(prefs: Preferences) -> str:
+    """Show broker settings and how to type other values."""
+    example = " (masih contoh, sesuaikan)" if prefs.biaya_contoh else ""
+    return "\n".join(
+        [
+            f"⚙️ Pengaturan /peluang{example}",
+            "",
+            f"Ongkos: {format_rupiah(prefs.ongkos)} per kg/liter",
+            f"Susut: {format_percent(prefs.susut)}",
+            f"Jangkauan: {_province_names(prefs)}",
+            "",
+            "Baris tombol: ongkos, susut, lalu provinsi.",
+            "Angka lain: /atur ongkos 1750 atau /atur susut 7,5",
+        ]
+    )
+
+
+def format_opportunity_message(
+    mode: str, result: OpportunityResult, prefs: Preferences
+) -> str:
+    """List the best pairs, or say plainly that there are none."""
+    buy, sell = MODES[mode]
+    lines = [
+        f"🔄 Peluang: beli harga {buy}, jual harga {sell}",
+        f"Jangkauan: {_province_names(prefs)}",
+        f"Ongkos {format_rupiah(prefs.ongkos)}, susut {format_percent(prefs.susut)}"
+        + (" (contoh, ganti dengan angka Anda)" if prefs.biaya_contoh else ""),
+        "",
+    ]
+    if not result.dibandingkan:
+        lines += [
+            "Belum ada data yang bisa dibandingkan di jangkauan ini.",
+            "Coba tambah provinsi lewat tombol Atur.",
+        ]
+    elif not result.peluang:
+        lines += [
+            f"Tidak ada yang untung dari {result.dibandingkan} komoditas yang "
+            "dibandingkan, setelah ongkos dan susut.",
+        ]
+    for number, item in enumerate(result.peluang, 1):
+        emoji = get_emoji_for_commodity(item.komoditas)
+        lines.append(f"{number}. {emoji} {item.komoditas}")
+        for label, quote in (("Beli", item.beli), ("Jual", item.jual)):
+            stale = f", ⚠️ tetap sejak {format_date(quote.sejak)}" if quote.lama else ""
+            lines.append(
+                f"      {label} {REGIONS[quote.kode_daerah]}: "
+                f"{format_rupiah(quote.harga)} "
+                f"(data {format_date(quote.tanggal)}{stale})"
+            )
+        lines += [
+            f"      Untung bersih ± {format_rupiah(round(item.untung))}/{item.satuan} "
+            f"({format_percent(item.persen)} dari modal)",
+            "",
+        ]
+    if any(item.lama for item in result.peluang):
+        lines += [
+            "Harga bertanda ⚠️ sudah lebih dari 2 minggu tidak berubah, mungkin belum "
+            "diperbarui. Tanyakan harga terbaru dulu.",
+        ]
+    if result.janggal:
+        shown = [
+            f"{quote.komoditas} {REGIONS[quote.kode_daerah]} "
+            f"{format_rupiah(quote.harga)}"
+            for quote in result.janggal[:3]
+        ]
+        more = len(result.janggal) - len(shown)
+        lines += [
+            "",
+            "Perlu dicek, tidak ikut diperingkat: "
+            + "; ".join(shown)
+            + (f"; dan {more} lainnya" if more else "")
+            + ".",
+        ]
+    if result.dibandingkan:
+        lines += [
+            "",
+            "⚠️ Estimasi dari harga pantauan. Cek harga asli sebelum membeli.",
+        ]
+    lines.append(f"Sumber: {DATA_SOURCES[buy]}")
+    return "\n".join(lines).replace("\n\n\n", "\n\n")
 
 
 def split_long_message(

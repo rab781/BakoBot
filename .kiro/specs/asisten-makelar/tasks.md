@@ -31,8 +31,8 @@
 - [ ] 10. `/naikturun` _R6.1, R6.2_
 
 ## Fase 4: Alat makelar
-- [ ] 11. Pengaturan daerah jangkauan, ongkos, dan susut _R8.2, R8.3_
-- [ ] 12. `services/opportunity.py` dan `/peluang` _R8.1–R8.7_
+- [x] 11. Pengaturan daerah jangkauan, ongkos, dan susut _R8.2, R8.3_
+- [x] 12. `services/opportunity.py` dan `/peluang` _R8.1–R8.7_
 - [ ] 13. Kalkulator `/hitung` _R9.1–R9.3_
 - [ ] 14. Alarm harga _R10.1–R10.3_
 

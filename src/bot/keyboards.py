@@ -7,8 +7,12 @@ from typing import Any
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from config.regions import PROVINCES, REGIONS
+from src.services.preferences import Preferences
 
 PRICE_TYPES = {"eceran": "Eceran", "grosir": "Grosir", "produsen": "Produsen"}
+MODE_LABELS = {"bi": "Produsen → grosir", "eceran": "Eceran → eceran"}
+ONGKOS_CHOICES = (500, 1000, 2000, 3000, 5000)
+SUSUT_CHOICES = (0, 2, 5, 10, 15)
 PERIODS = {1: "Data sebelumnya", 7: "7 hari", 30: "30 hari"}
 
 
@@ -89,3 +93,50 @@ def build_commodity_keyboard(
         ]
     )
     return InlineKeyboardMarkup([*rows, _type_row(jenis)])
+
+
+def _choice(label: str, chosen: bool, data: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(f"✓ {label}" if chosen else label, callback_data=data)
+
+
+def build_opportunity_keyboard(mode: str) -> InlineKeyboardMarkup:
+    """Build price basis and settings buttons for /peluang."""
+    return InlineKeyboardMarkup(
+        [
+            [
+                _choice(label, key == mode, f"pel:{key}")
+                for key, label in MODE_LABELS.items()
+            ],
+            [
+                InlineKeyboardButton(
+                    "⚙️ Atur ongkos, susut, jangkauan", callback_data="atur:menu"
+                )
+            ],
+        ]
+    )
+
+
+def build_settings_keyboard(prefs: Preferences) -> InlineKeyboardMarkup:
+    """Build broker settings: costs, shrinkage and provinces."""
+    provinces = [
+        _choice(name, code in prefs.provinsi, f"atur:p:{code}")
+        for code, name in PROVINCES.items()
+    ]
+    return InlineKeyboardMarkup(
+        [
+            [
+                _choice(
+                    f"{value:,}".replace(",", "."),
+                    value == prefs.ongkos,
+                    f"atur:o:{value}",
+                )
+                for value in ONGKOS_CHOICES
+            ],
+            [
+                _choice(f"{value}%", value == prefs.susut, f"atur:s:{value}")
+                for value in SUSUT_CHOICES
+            ],
+            *_grid(provinces),
+            [InlineKeyboardButton("🔄 Lihat peluang", callback_data="pel:bi")],
+        ]
+    )

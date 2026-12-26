@@ -108,6 +108,13 @@ Per satuan yang dibeli, dengan `s` = susut:
 
 Contoh: 50.000 × 0,95 − 43.500 = **4.000**, yaitu 9,2% dari modal; impas di ±45.789.
 
+**Yang dibangun** (`services/opportunity.py`): bawaan beli = produsen BI dan jual = grosir
+BI, atau eceran ke eceran. Harga produsen BI terlihat baru berganti sekitar tanggal 25 tiap
+bulan dan di antaranya nilai lama disalin ke tanggal baru, jadi tanggal yang sama tidak
+menjamin sama segar. Karena itu dipakai harga terbaru tiap daerah, harga yang baru berubah
+didahulukan, dan pencilan diukur terhadap harga yang segar. Pengaturan disimpan di satu tabel
+`user_settings`; jangkauan dipilih per provinsi. Tombol Hitung menunggu task 13.
+
 Peringkat: untuk tiap komoditas ambil termurah dan termahal di daerah jangkauan setelah
 membuang pencilan terhadap median (R8.5), lalu urutkan menurut `persen`.
 

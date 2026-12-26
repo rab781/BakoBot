@@ -7,6 +7,7 @@ import argparse
 
 from src.database.operations import init_db
 from src.services.collector import collect_all, recent_workdays
+from src.services.web_export import export_web_data
 
 
 def show_progress(done: int, total: int) -> None:
@@ -27,6 +28,7 @@ def main() -> None:
     result = collect_all(
         recent_workdays(args.hari), only_missing=True, on_progress=show_progress
     )
+    export_web_data()
     print(f"Harga baru/berubah: {result.saved}, daerah gagal: {len(result.failed)}")
     if result.failed:
         raise SystemExit(1)

@@ -17,7 +17,7 @@ from src.database import backup, operations
 from src.scraper import sp2kp
 from src.scraper.http_client import ScrapingError
 from src.scraper.sp2kp import PriceRecord
-from src.services import analytics, collector
+from src.services import analytics, collector, web_export
 
 WED = date(2026, 12, 23)
 
@@ -295,3 +295,34 @@ def test_broadcast_waits_for_rate_limit(db, monkeypatch):
     bot.send_message.side_effect = [RetryAfter(3), None]
     assert asyncio.run(broadcast.send_price_message(bot, 1, "x")) is True
     assert sleep.call_args_list[0].args == (4,)
+
+
+def test_web_export_matches_database_and_leaks_no_users(db, tmp_path, monkeypatch):
+    monkeypatch.setattr(web_export, "PUBLIC_DIR", tmp_path / "public")
+    monkeypatch.setattr(web_export, "today_local", lambda: date(2026, 12, 26))
+    assert web_export.export_web_data() is False
+
+    operations.upsert_user_region(987654321, "3509", "rahasia", "Nama")
+    operations.save_prices([record(65000), record(70000, "2026-12-21", kode="3510")])
+    assert web_export.export_web_data() is True
+
+    text = (tmp_path / "public" / "harga.json").read_text(encoding="utf-8")
+    data = json.loads(text)
+    assert data["tanggal"] == ["2026-12-21", "2026-12-23"]
+    assert data["komoditas"] == [
+        {
+            "n": "Cabai Rawit Merah",
+            "s": "kg",
+            "p": {"3509": [0, 65000], "3510": [70000, 0]},
+        }
+    ]
+    assert "987654321" not in text and "rahasia" not in text
+    assert not list((tmp_path / "public").glob("*.tmp"))
+
+
+def test_collection_refreshes_web_even_if_export_fails(db, monkeypatch):
+    monkeypatch.setattr(broadcast, "collect_all", lambda *_: MagicMock(failed={}))
+    export = MagicMock(side_effect=OSError("disk penuh"))
+    monkeypatch.setattr(broadcast, "export_web_data", export)
+    asyncio.run(broadcast.collect_prices(AsyncMock()))
+    export.assert_called_once()

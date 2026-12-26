@@ -264,6 +264,21 @@ def get_commodity_prices(commodity_id: int, since: str) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def get_prices_since(since: str) -> list[dict[str, Any]]:
+    """Get every price since a date, for all regions."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT p.commodity_id, c.nama AS komoditas, c.satuan,
+                   p.kode_daerah, p.tanggal, p.harga
+            FROM prices p JOIN commodities c ON c.id = p.commodity_id
+            WHERE p.tanggal >= ?
+            """,
+            (since,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def get_commodities() -> list[dict[str, Any]]:
     """Get all known commodities by name."""
     with get_connection() as conn:

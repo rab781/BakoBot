@@ -21,7 +21,11 @@ from config.settings import (
     parse_times,
     validate_required_settings,
 )
-from src.bot.broadcast import broadcast_daily_prices, collect_prices
+from src.bot.broadcast import (
+    broadcast_daily_prices,
+    collect_prices,
+    refresh_web_data,
+)
 from src.database.backup import backup_database
 from src.bot.handlers import (
     cek_callback,
@@ -70,6 +74,7 @@ async def post_init(app: Application) -> None:
                 misfire_grace_time=3600,
             )
 
+    await refresh_web_data()
     if not await asyncio.to_thread(has_prices):
         logger.info("No stored prices yet; starting first collection")
         scheduler.add_job(collect_prices, args=[app.bot], id="first_collection")

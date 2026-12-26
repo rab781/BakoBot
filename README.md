@@ -53,7 +53,15 @@ baru secara otomatis. Tabel `price_history` lama tidak diubah.
 - `/termurah [komoditas]` untuk membandingkan harga se-Jawa.
 - `/stop` untuk berhenti berlangganan, `/help` untuk bantuan.
 
-## Contoh web
+## Web
 
-Folder `web/` berisi contoh tampilan dengan data tetap. Coba dengan
-`python -m http.server -d web`.
+`web/index.html` menampilkan peta, daftar harga, tren, dan kalkulator untung. Bot menulis
+`public/harga.json` setiap selesai mengambil harga; isinya hanya harga, tanpa data pengguna.
+Skrip VPS memasang nginx, jadi web terbuka di `http://IP-SERVER` dan alamatnya muncul di
+`/help` dan `/termurah` (atur lewat `WEB_URL` di `.env`).
+
+Siapa pun yang tahu alamatnya bisa membuka web ini. Untuk HTTPS dibutuhkan domain:
+arahkan domain ke IP server, isi `server_name` di `/etc/nginx/sites-available/bakobot`, lalu
+pasang certbot. Pembaruan tidak menimpa file itu.
+
+Mencoba di komputer dengan data contoh: `python -m http.server -d web`.

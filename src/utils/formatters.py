@@ -12,6 +12,7 @@ from config.constants import (
     SAFE_TELEGRAM_MESSAGE_LIMIT,
 )
 from config.regions import PROVINCES, REGIONS
+from config.settings import WEB_URL
 from src.services.analytics import PriceChange, is_outlier
 
 
@@ -100,6 +101,8 @@ def format_comparison_message(rows: list[PriceChange], kode_provinsi: str) -> st
             f"{REGIONS[province[0].kode_daerah]}, {format_rupiah(province[0].harga)}",
         ]
     parts += ["", f"Sumber: {DATA_SOURCE}"]
+    if WEB_URL:
+        parts.append(f"Peta dan daftar lengkap: {WEB_URL}")
     return "\n".join(parts)
 
 

@@ -39,6 +39,7 @@ def test_post_init_schedules_jobs(monkeypatch, stored):
     monkeypatch.setattr(main, "BROADCAST_TIME", "08:00, 11:00")
     monkeypatch.setattr(main, "COLLECTION_TIME", "07:30")
     monkeypatch.setattr(main, "has_prices", lambda: stored)
+    monkeypatch.setattr(main, "refresh_web_data", AsyncMock())
     app = MagicMock()
     app.bot = AsyncMock()
 

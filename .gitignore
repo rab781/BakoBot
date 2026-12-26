@@ -22,6 +22,9 @@ ENV/
 *.sqlite3
 data/
 
+# Written by the bot for the web page
+/public/
+
 # Logs
 logs/
 *.log

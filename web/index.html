@@ -55,7 +55,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mut)}footer a
   <div id="kom" class="scroll" role="group" aria-label="Pilih komoditas"></div>
   <div class="row">
     <div class="seg" id="mode" role="group" aria-label="Warna peta"><button data-m="h">Harga</button><button data-m="c">Naik/turun</button></div>
-    <select id="banding" aria-label="Dibanding tanggal"><option value="1">Dibanding data sebelumnya</option><option value="7">Dibanding seminggu lalu</option></select>
+    <select id="banding" aria-label="Dibanding tanggal"><option value="1">Dibanding data sebelumnya</option><option value="7">Dibanding seminggu lalu</option><option value="30">Dibanding 30 hari lalu</option></select>
   </div>
   <div class="scroll" id="gs"><svg id="peta" role="img" aria-label="Peta harga per kabupaten/kota di Pulau Jawa. Data yang sama ada di daftar di bawah."></svg></div>
   <div class="leg"><span id="l1"></span><i id="lb"></i><span id="l2"></span></div>
@@ -83,14 +83,17 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mut)}footer a
 </div></div></section>
 </main>
 <footer class="band"><div class="in">
-  <p>Contoh tampilan. Data tetap, belum diperbarui otomatis. Angka adalah harga pantauan per kabupaten/kota, bukan harga tawar-menawar dan bukan harga per pasar. Harga yang menyimpang lebih dari 50% dari harga tengah Jawa ditandai “perlu dicek”.</p>
-  <p>Sumber harga: <a href="https://sp2kp.kemendag.go.id/">SP2KP Kementerian Perdagangan</a>, data 14–23 Desember 2026, diambil 26 Desember 2026. Batas wilayah: BPS (2020) via HDX, CC BY 3.0 IGO, disederhanakan; bukan batas resmi.</p>
+  <p id="info"></p>
+  <p>Angka adalah harga pantauan per kabupaten/kota, bukan harga tawar-menawar dan bukan harga per pasar. Harga yang menyimpang lebih dari 50% dari harga tengah Jawa ditandai “perlu dicek”.</p>
+  <p>Sumber harga: <a href="https://sp2kp.kemendag.go.id/">SP2KP Kementerian Perdagangan</a>. Data biasanya kosong pada akhir pekan dan hari libur. Batas wilayah: BPS (2020) via HDX, CC BY 3.0 IGO, disederhanakan; bukan batas resmi.</p>
 </div></footer>
 <div id="tip"></div>
 <script>
 {
 const $=i=>document.getElementById(i),rp=v=>'Rp\u00a0'+Math.round(v).toLocaleString('id-ID'),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-const T=['14 Des','15 Des','16 Des','17 Des','18 Des','21 Des','22 Des','23 Des'],L=T.length-1,WK=2;
+const BL=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],tgl=s=>{const[,m,d]=s.split('-');return +d+' '+BL[m-1]};
+// Filled from harga.json: ISO dates, their labels, day numbers and the last index.
+let I=[],T=[],Y=[],L=0;
 const PV={36:'Banten',31:'DKI Jakarta',32:'Jawa Barat',33:'Jawa Tengah',34:'DI Yogyakarta',35:'Jawa Timur'};
 const ORD=['Cabai Rawit Merah','Cabai Merah Keriting','Cabai Merah Besar','Bawang Merah','Bawang Putih Honan','Beras Medium','Beras Premium','Telur Ayam Ras','Daging Ayam Ras'];
 const S={k:'Cabai Rawit Merah',m:'h',b:'1',q:'',p:'',u:'mu',all:false,d:'3509',beli:'',jual:'',hb:'',hj:'',ong:'3000',sus:'5',qty:'100'};
@@ -99,8 +102,8 @@ const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?n%2?s[n>>1]
 const at=(arr,q)=>arr[Math.round((arr.length-1)*q)];
 // Latest non-empty price, and the price it is compared with.
 function val(c,k){const a=c.p[k]||[];let i=L;while(i>=0&&!a[i])i--;if(i<0)return null;
-  let j=S.b==='7'?WK:i-1;if(S.b==='7'&&j>=i)j=-1;if(S.b!=='7')while(j>=0&&!a[j])j--;
-  const o=j>=0&&a[j]?a[j]:0;return{h:a[i],i,j:o?j:-1,o,c:o?(a[i]-o)/o*100:null}}
+  let j=i-1;while(j>=0&&(!a[j]||Y[i]-Y[j]<+S.b))j--;
+  const o=j>=0?a[j]:0;return{h:a[i],i,j:o?j:-1,o,c:o?(a[i]-o)/o*100:null}}
 const mix=(a,b,t)=>'rgb('+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t))+')';
 const ramp=(st,t)=>{t=Math.max(0,Math.min(1,t))*(st.length-1);const i=Math.min(st.length-2,Math.floor(t));return mix(st[i],st[i+1],t-i)};
 const SQ=['#fff6db','#ffc98a','#f5803e','#d62f12','#8a0f08'],DV=['#0b8573','#8fd0c4','#f1efe9','#f59a80','#c4200f'];
@@ -110,10 +113,13 @@ const chg=v=>v.c===null?'<span class="mut">belum ada pembanding</span>':Math.abs
 function hitungV(){cur=D.find(c=>c.n===S.k);V={};for(const g of G){const v=val(cur,g.k);if(v)V[g.k]=v}
   const h=Object.values(V).map(v=>v.h).sort((a,b)=>a-b);med=median(h);lo=at(h,.05);hi=Math.max(at(h,.95),lo+1)}
 const sorted=()=>Object.keys(V).sort((a,b)=>V[a].h-V[b].h);
+function baru(){const vs=Object.values(V),n=vs.filter(v=>v.i===L).length;
+  return n?`data ${T[L]} ${I[L].slice(0,4)} dari ${n} kabupaten/kota${vs.length>n?`, ${vs.length-n} lainnya memakai data sebelumnya`:''}.`:`data terakhir ${T[Math.max(...vs.map(v=>v.i))]}.`}
 function atas(){const s=sorted(),a=s[0],z=s[s.length-1];
   $('jdl').textContent=`${S.k}: ${rp(V[a].h)} di ${N[a]}, ${rp(V[z].h)} di ${N[z]}`;
   const up=Object.values(V).filter(v=>v.c>.05).length,dn=Object.values(V).filter(v=>v.c<-.05).length;
-  $('sub').textContent=`Per ${cur.s}, data ${T[L]} 2026, ${s.length} dari 119 kabupaten/kota. Harga tengah ${rp(med)}. ${S.b==='7'?'Dibanding 16 Des':'Dibanding data sebelumnya'}: ${up} daerah naik, ${dn} turun.`;
+  const ada=Object.values(V).some(v=>Number.isFinite(v.c));
+  $('sub').textContent=`Per ${cur.s}, ${baru()} Harga tengah ${rp(med)}. ${ada?`${{1:'Dibanding data sebelumnya',7:'Dibanding seminggu lalu',30:'Dibanding 30 hari lalu'}[S.b]}: ${up} daerah naik, ${dn} turun.`:{1:'Belum ada data sebelumnya untuk dibandingkan.',7:'Belum ada data seminggu lalu untuk dibandingkan.',30:'Belum ada data 30 hari lalu untuk dibandingkan.'}[S.b]}`;
   $('kom').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.k));
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.m))}
 function peta(){const M=lim();$('peta').querySelectorAll('.a').forEach(p=>{const v=V[p.dataset.k];
@@ -132,7 +138,7 @@ function tren(hx){const s=$('tren'),W=s.clientWidth,H=210,a=(cur.p[S.d]||[]),m=T
   const l=8,r=W-8,x=i=>l+(r-l)*i/L,y=v=>H-30-(H-56)*(v-mn)/(mxx-mn);
   const ln=q=>{let d='',on=false;q.forEach((v,i)=>{if(!v){on=false;return}d+=(on?'L':'M')+x(i)+' '+y(v);on=true});return d};
   const i=hx??L;
-  s.innerHTML=`<path d="${ln(m)}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="4 5"/><path d="${ln(a)}" fill="none" stroke="var(--up)" stroke-width="3" stroke-linejoin="round"/>`+a.map((v,j)=>v?`<circle cx="${x(j)}" cy="${y(v)}" r="4" fill="var(--up)" stroke="var(--bg)" stroke-width="2"/>`:'').join('')
+  s.innerHTML=`<path d="${ln(m)}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="4 5"/><path d="${ln(a)}" fill="none" stroke="var(--up)" stroke-width="3" stroke-linejoin="round"/>`+a.map((v,j)=>v&&(T.length<13||j===i)?`<circle cx="${x(j)}" cy="${y(v)}" r="4" fill="var(--up)" stroke="var(--bg)" stroke-width="2"/>`:'').join('')
   +(hx!=null?`<line x1="${x(i)}" x2="${x(i)}" y1="24" y2="${H-26}" stroke="var(--mut)"/>`:'')
   +`<text x="${l}" y="14">${T[i]}: ${a[i]?rp(a[i]):'tidak ada data'} (garis merah), tengah Jawa ${rp(m[i])} (putus-putus)</text><text x="${l}" y="${H-6}">${T[0]}</text><text x="${r}" y="${H-6}" text-anchor="end">${T[L]}</text>`;
   if(W<430)s.querySelector('text').textContent=`${T[i]}: ${a[i]?rp(a[i]):'–'}, tengah Jawa ${rp(m[i])}`;
@@ -177,8 +183,11 @@ function mulai(old){Object.assign(S,old||{});
   for(const i of['hb','hj','ong','sus','qty'])$(i).addEventListener('input',e=>{S[i]=e.target.value;kalk()});
   const ro=new ResizeObserver(()=>tren());ro.observe($('tren'));
   self.claude?.hot?.snapshot(()=>({...S}))}
-Promise.all(['wilayah.json','harga.json'].map(u=>fetch(u).then(r=>{if(!r.ok)throw r.status;return r.json()}))).then(([g,h])=>{
-  G=g.filter(x=>x.k!=='prov');D=h.sort((a,b)=>(ORD.indexOf(a.n)+1||99)-(ORD.indexOf(b.n)+1||99));
+Promise.all(['wilayah.json','harga.json'].map(u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.json()}))).then(([g,h])=>{
+  G=g.filter(x=>x.k!=='prov');
+  I=h.tanggal;T=I.map(tgl);Y=I.map(s=>Date.parse(s)/864e5);L=I.length-1;
+  $('info').textContent=`Data ${T[0]} sampai ${T[L]} ${I[L].slice(0,4)}, terakhir diperiksa ${tgl(h.diperbarui.slice(0,10))} pukul ${h.diperbarui.slice(11,16).replace(':','.')} WIB.`;
+  D=h.komoditas.sort((a,b)=>(ORD.indexOf(a.n)+1||99)-(ORD.indexOf(b.n)+1||99));
   for(const x of G)N[x.k]=x.n;
   $('peta').setAttribute('viewBox','0 0 1000 323');
   $('peta').innerHTML=G.map(x=>`<path class="a" data-k="${esc(x.k)}" d="${esc(x.d)}"/>`).join('')+`<path class="pv" d="${esc(g.find(x=>x.k==='prov').d)}"/><path class="sel"/>`;

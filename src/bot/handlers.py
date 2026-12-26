@@ -12,7 +12,11 @@ from telegram.ext import ContextTypes
 
 from config.constants import MESSAGES
 from config.regions import LEGACY_REGION_CODES, PROVINCES, REGIONS
-from config.settings import USER_COMMAND_RATE_LIMIT, USER_COMMAND_RATE_PERIOD
+from config.settings import (
+    USER_COMMAND_RATE_LIMIT,
+    USER_COMMAND_RATE_PERIOD,
+    WEB_URL,
+)
 from src.bot.admin import notify_admin
 from src.bot.keyboards import (
     PERIODS,
@@ -58,7 +62,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handle /help command."""
     if update.message:
-        await update.message.reply_text(MESSAGES["help"])
+        web = f"\n\n🗺️ Peta harga: {WEB_URL}" if WEB_URL else ""
+        await update.message.reply_text(MESSAGES["help"] + web)
 
 
 async def daerah_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

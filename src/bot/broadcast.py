@@ -27,6 +27,7 @@ from src.services.collector import (
     collect_all,
     recent_workdays,
 )
+from src.services.web_export import export_web_data
 from src.utils.formatters import format_harga_message, split_long_message
 from src.utils.logger import logger
 
@@ -131,9 +132,18 @@ def format_collection_failure(result: CollectionResult) -> str:
     )
 
 
+async def refresh_web_data() -> None:
+    """Rewrite the web data; a failure here must not stop the bot."""
+    try:
+        await asyncio.to_thread(export_web_data)
+    except Exception:
+        logger.exception("Failed to write web data")
+
+
 async def collect_prices(bot: Bot, workdays: int = RECENT_WORKDAYS) -> CollectionResult:
-    """Collect recent prices and report failures to the admin."""
+    """Collect recent prices, refresh the web data and report failures."""
     result = await asyncio.to_thread(collect_all, recent_workdays(workdays))
+    await refresh_web_data()
     if result.failed:
         await notify_admin(bot, format_collection_failure(result))
     return result

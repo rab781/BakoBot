@@ -19,7 +19,7 @@ command -v apt-get >/dev/null || die "skrip ini hanya untuk Ubuntu/Debian."
 
 say "Memasang paket sistem"
 apt-get update -q
-DEBIAN_FRONTEND=noninteractive apt-get install -yq git curl ca-certificates python3 python3-venv
+DEBIAN_FRONTEND=noninteractive apt-get install -yq git curl ca-certificates python3 python3-venv nginx
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' ||
   die "butuh Python 3.10 atau lebih baru. Pakai Ubuntu 22.04 ke atas."
 
@@ -53,6 +53,8 @@ say "Memasang dependensi Python (beberapa menit)"
 [[ -x $DIR/venv/bin/python ]] || python3 -m venv "$DIR/venv"
 "$DIR/venv/bin/pip" install -q --disable-pip-version-check -r "$DIR/requirements.txt"
 install -d -o "$RUN_USER" -g "$RUN_USER" -m 750 "$DIR/data" "$DIR/logs" "$DIR/backups"
+# Readable by nginx; holds only the price file.
+install -d -o "$RUN_USER" -g "$RUN_USER" -m 755 "$DIR/public"
 
 if [[ ! -f $DIR/.env ]]; then
   say "Pengaturan bot"
@@ -77,6 +79,11 @@ if [[ ! -f $DIR/.env ]]; then
   mv "$DIR/.env.tmp" "$DIR/.env"
   umask 022
 fi
+if ! grep -q '^WEB_URL=http' "$DIR/.env"; then
+  ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+  sed -i '/^WEB_URL=/d' "$DIR/.env"
+  echo "WEB_URL=http://${ip:-localhost}" >>"$DIR/.env"
+fi
 chown root:"$RUN_USER" "$DIR/.env"
 chmod 640 "$DIR/.env"
 
@@ -84,6 +91,30 @@ say "Mengisi harga 10 hari kerja terakhir (sekitar 5 menit)"
 systemctl stop bakobot 2>/dev/null || true
 (cd "$DIR" && as_bot LOG_LEVEL=WARNING "$DIR/venv/bin/python" -m scripts.isi_histori --hari 10) ||
   echo "Sebagian data belum terisi. Bot akan mencoba lagi sesuai jadwal."
+
+say "Menyiapkan web"
+web_ok=1
+others=$(find /etc/nginx/sites-enabled -mindepth 1 ! -name default ! -name bakobot)
+if [[ ! -e /etc/nginx/sites-available/bakobot && -n $others ]]; then
+  echo "Server ini sudah punya situs nginx lain, jadi web BakoBot tidak dipasang otomatis."
+  echo "Contoh pengaturannya ada di $DIR/deploy/nginx-bakobot.conf."
+  web_ok=0
+else
+  # Keep an installed copy: certbot may have added HTTPS to it.
+  if [[ ! -e /etc/nginx/sites-available/bakobot ]]; then
+    install -m 644 "$DIR/deploy/nginx-bakobot.conf" /etc/nginx/sites-available/bakobot
+    # nginx refuses to start on servers without IPv6 if this line stays.
+    [[ -e /proc/net/if_inet6 ]] || sed -i '/\[::\]/d' /etc/nginx/sites-available/bakobot
+  fi
+  ln -sf ../sites-available/bakobot /etc/nginx/sites-enabled/bakobot
+  rm -f /etc/nginx/sites-enabled/default
+  nginx -t -q || die "pengaturan nginx bermasalah, lihat pesan di atas."
+  systemctl enable -q nginx
+  systemctl reload-or-restart nginx
+  if command -v ufw >/dev/null && [[ $(ufw status) == 'Status: active'* ]]; then
+    ufw allow 80/tcp >/dev/null
+  fi
+fi
 
 say "Menyalakan bot"
 install -m 644 "$DIR/deploy/bakobot.service" /etc/systemd/system/bakobot.service
@@ -95,6 +126,7 @@ if ! systemctl is-active -q bakobot; then
   journalctl -u bakobot -n 20 --no-pager
   die "bot tidak mau menyala. Lihat pesan di atas."
 fi
+[[ $web_ok -eq 0 ]] || printf '\nWeb: %s\n' "$(sed -n 's/^WEB_URL=//p' "$DIR/.env")"
 cat <<'TEXT'
 
 SELESAI. Bot sudah menyala dan akan hidup lagi sendiri setelah server restart.
@@ -102,7 +134,12 @@ Buka Telegram, kirim /start, pilih daerah, lalu /cek.
 
 Lihat log  : sudo journalctl -u bakobot -f
 Perbarui   : sudo bash /opt/bakobot/deploy/install.sh
+
+Terakhir: mengisi histori lama untuk perbandingan 30 hari (sekitar 10 menit).
+Bot sudah bisa dipakai. Boleh dihentikan dengan Ctrl+C dan dilanjutkan lain kali.
 TEXT
+(cd "$DIR" && as_bot LOG_LEVEL=ERROR "$DIR/venv/bin/python" -m scripts.isi_histori --hari 25) ||
+  echo "Histori lama belum lengkap. Jalankan skrip ini lagi untuk melanjutkan."
 }
 
 main "$@"

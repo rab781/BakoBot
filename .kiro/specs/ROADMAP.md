@@ -1,5 +1,12 @@
 # Roadmap
 
+> **Arah baru (26 Des 2026):** cakupan diperluas dari Jatim ke **Pulau Jawa** (119 kabupaten/kota)
+> dan tampilan web dimajukan. Contoh web ada di `web/` memakai data tetap dari SP2KP Kemendag.
+> Siskaperbapo menolak akses (403), jadi sumber utama yang diusulkan adalah SP2KP
+> (17 komoditas, per kabupaten/kota), ditambah PIHPS BI untuk harga grosir dan produsen.
+> Belum ada harga per pasar. `requirements.md`, `design.md`, dan `tasks.md` masih versi Jatim
+> dan disesuaikan setelah contoh web disetujui.
+
 | Fase | Hasil untuk pengguna | Task | Bergantung pada |
 |---|---|---|---|
 | 0. Fondasi | Bot stabil: start, backup, `/termurah` benar | *Selesai* | – |

@@ -1,49 +1,8 @@
 """Static constants used by the bot."""
 
-DAERAH_LIST = {
-    "surabayakota": "Kota Surabaya",
-    "malangkota": "Kota Malang",
-    "madiunkota": "Kota Madiun",
-    "kedirikota": "Kota Kediri",
-    "blitarkota": "Kota Blitar",
-    "mojokertokota": "Kota Mojokerto",
-    "pasuruankota": "Kota Pasuruan",
-    "probolinggokota": "Kota Probolinggo",
-    "batukota": "Kota Batu",
-    "bangkalankab": "Kab. Bangkalan",
-    "banyuwangikab": "Kab. Banyuwangi",
-    "blitarkab": "Kab. Blitar",
-    "bojonegorokab": "Kab. Bojonegoro",
-    "bondowosokab": "Kab. Bondowoso",
-    "gresikkab": "Kab. Gresik",
-    "jemberkab": "Kab. Jember",
-    "jombangkab": "Kab. Jombang",
-    "kedirikab": "Kab. Kediri",
-    "lamongankab": "Kab. Lamongan",
-    "lumajangkab": "Kab. Lumajang",
-    "madiunkab": "Kab. Madiun",
-    "magetankab": "Kab. Magetan",
-    "malangkab": "Kab. Malang",
-    "mojokertokab": "Kab. Mojokerto",
-    "nganjukkab": "Kab. Nganjuk",
-    "ngawikab": "Kab. Ngawi",
-    "pacitankab": "Kab. Pacitan",
-    "pamekasankab": "Kab. Pamekasan",
-    "pasuruankab": "Kab. Pasuruan",
-    "ponorogokab": "Kab. Ponorogo",
-    "probolinggokab": "Kab. Probolinggo",
-    "sampangkab": "Kab. Sampang",
-    "sidoarjokab": "Kab. Sidoarjo",
-    "situbondokab": "Kab. Situbondo",
-    "sumenepkab": "Kab. Sumenep",
-    "trenggalekkab": "Kab. Trenggalek",
-    "tubankab": "Kab. Tuban",
-    "tulungagungkab": "Kab. Tulungagung",
-}
-
 MESSAGES = {
     "welcome": (
-        "🌾 Selamat datang di Bot Harga Komoditas Siskaperbapo Jawa Timur!\n\n"
+        "🌾 Selamat datang di BakoBot, bot harga bahan pokok se-Jawa!\n\n"
         "Bot ini akan membantu Anda mengecek harga komoditas "
         "berdasarkan daerah pilihan.\n\n"
         "Gunakan /help untuk melihat command yang tersedia."
@@ -53,11 +12,18 @@ MESSAGES = {
         "/start - Mulai menggunakan bot\n"
         "/help - Tampilkan bantuan\n"
         "/cek - Cek harga komoditas saat ini\n"
-        "/termurah - Cari harga termurah (misal: /termurah beras premium)\n"
+        "/termurah - Bandingkan harga antar daerah (misal: /termurah bawang merah)\n"
         "/daerah - Pilih atau ganti daerah\n"
         "/stop - Berhenti menerima update otomatis"
     ),
     "loading": "⏳ Mengambil data harga komoditas...",
+    "rate_limit": "⏱️ Terlalu banyak permintaan. Mohon tunggu sebentar.",
+    "no_region": "❌ Anda belum memilih daerah. Gunakan /daerah terlebih dahulu.",
+    "source_failed": (
+        "⚠️ Sumber data sedang tidak bisa diakses dan belum ada harga tersimpan "
+        "untuk {daerah}. Silakan coba lagi nanti."
+    ),
+    "no_data": "❌ Belum ada harga untuk {daerah} dalam 30 hari terakhir.",
     "error": "⚠️ Terjadi kesalahan. Silakan coba lagi nanti.",
 }
 
@@ -78,3 +44,5 @@ KOMODITAS_EMOJI_MAP = {
 DEFAULT_COMMODITY_EMOJI = "📦"
 TELEGRAM_MESSAGE_LIMIT = 4096
 SAFE_TELEGRAM_MESSAGE_LIMIT = 3900
+
+DATA_SOURCE = "SP2KP Kementerian Perdagangan"

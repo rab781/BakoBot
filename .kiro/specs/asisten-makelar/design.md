@@ -1,5 +1,17 @@
 # Desain: Asisten Makelar
 
+> **Yang sudah dibangun (menggantikan bagian yang berbeda di bawah):**
+> - Sumber: SP2KP lewat `scraper/sp2kp.py`. Satu permintaan memuat dua tanggal; 0 = kosong.
+> - Tabel: `commodities`, `prices` (kunci komoditas + tanggal + daerah), `broadcast_state`.
+>   Tabel `markets` dan `collection_status` tidak dibuat: belum ada data pasar, dan tanggal
+>   yang belum ada di `prices` sudah cukup sebagai penanda lanjut.
+> - `price_history` lama dibiarkan dan **tidak** disalin, karena beda sumber dan beda nama.
+> - Koleksi 4 hari kerja terakhir, dua kali sehari, supaya data yang telat masuk ikut terisi.
+>   Lima kegagalan beruntun menghentikan putaran.
+> - Broadcast dibandingkan per pengguna; pesan yang sama tidak dikirim ulang.
+> - Kode Siskaperbapo (`siskaperbapo.py`, `parser.py`, `url_builder.py`) disimpan tetapi
+>   tidak dipakai, untuk data per pasar bila aksesnya pulih.
+
 ## Alur
 ```mermaid
 flowchart LR

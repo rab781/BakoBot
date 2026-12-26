@@ -1,6 +1,9 @@
 # Kebutuhan: Asisten Makelar
 
-## Kondisi sekarang
+> **Berlaku sejak 26 Des 2026:** "38 daerah" dan "seluruh Jatim" dibaca sebagai 119
+> kabupaten/kota se-Jawa. Data per pasar (R1.2, R5) belum tersedia, jadi pembandingnya daerah.
+
+## Kondisi awal (sebelum pindah ke SP2KP)
 - `/cek` dan broadcast mengirim **semua** komoditas sebagai teks panjang.
 - Kolom "harga kemarin" dan "perubahan" tersedia di tabel sumber, tetapi dibuang parser.
 - Parameter `pasar` tersedia di form sumber, tetapi selalu dikirim kosong.

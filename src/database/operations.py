@@ -9,7 +9,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from config.regions import LEGACY_REGION_CODES
 from config.settings import DATABASE_FULL_PATH
+from src.database.backup import backup_database
+from src.scraper.sp2kp import PriceRecord
 from src.utils.logger import logger
 
 
@@ -27,9 +30,20 @@ def get_connection() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+SCHEMA_VERSION = 1
+
+
 def init_db() -> None:
-    """Initialize database tables."""
+    """Create tables, backing up and migrating older databases first."""
+    if Path(DATABASE_FULL_PATH).exists():
+        with get_connection() as conn:
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version < SCHEMA_VERSION:
+            backup_database()
+
     with get_connection() as conn:
+        # Explicit transaction: a failed migration must leave nothing behind.
+        conn.execute("BEGIN")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -49,23 +63,47 @@ def init_db() -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_users_kode_daerah ON users(kode_daerah)"
         )
-
-        # Tabel histori harga
         conn.execute(
             """
-            CREATE TABLE IF NOT EXISTS price_history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                tanggal TEXT NOT NULL,
-                kode_daerah TEXT NOT NULL,
-                komoditas TEXT NOT NULL,
-                harga_int INTEGER NOT NULL
+            CREATE TABLE IF NOT EXISTS commodities (
+                id INTEGER PRIMARY KEY,
+                nama TEXT NOT NULL,
+                satuan TEXT NOT NULL
             )
             """
         )
         conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_price_history_tanggal_komoditas "
-            "ON price_history(tanggal, komoditas)"
+            """
+            CREATE TABLE IF NOT EXISTS prices (
+                commodity_id INTEGER NOT NULL,
+                tanggal TEXT NOT NULL,
+                kode_daerah TEXT NOT NULL,
+                harga INTEGER NOT NULL CHECK (harga > 0),
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (commodity_id, tanggal, kode_daerah)
+            ) WITHOUT ROWID
+            """
         )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_prices_daerah "
+            "ON prices(kode_daerah, tanggal)"
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS broadcast_state (
+                chat_id INTEGER PRIMARY KEY,
+                sidik TEXT NOT NULL
+            )
+            """
+        )
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version < SCHEMA_VERSION:
+            # Users stored Siskaperbapo codes. price_history is left untouched.
+            conn.executemany(
+                "UPDATE users SET kode_daerah = ? WHERE kode_daerah = ?",
+                [(new, old) for old, new in LEGACY_REGION_CODES.items()],
+            )
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     logger.info("Database initialized at %s", DATABASE_FULL_PATH)
 
 
@@ -140,70 +178,115 @@ def get_all_subscribed_users() -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
-def save_price_history(
-    tanggal: str, kode_daerah: str, komoditas: str, harga_int: int
-) -> None:
-    """Save scraped price to history."""
-    with get_connection() as conn:
-        conn.execute(
-            """
-            INSERT INTO price_history (tanggal, kode_daerah, komoditas, harga_int)
-            VALUES (?, ?, ?, ?)
-            """,
-            (tanggal, kode_daerah, komoditas, harga_int),
-        )
-
-
-def save_price_history_batch(records: list[tuple[str, str, str, int]]) -> None:
-    """Save multiple scraped prices to history in a batch."""
+def save_prices(records: list[PriceRecord]) -> int:
+    """Insert or update prices, returning how many are new or changed."""
+    now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         conn.executemany(
             """
-            INSERT INTO price_history (tanggal, kode_daerah, komoditas, harga_int)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO commodities (id, nama, satuan) VALUES (?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                nama = excluded.nama, satuan = excluded.satuan
             """,
-            records,
+            {(r.commodity_id, r.komoditas, r.satuan) for r in records},
         )
+        before = conn.total_changes
+        conn.executemany(
+            """
+            INSERT INTO prices (commodity_id, tanggal, kode_daerah, harga, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(commodity_id, tanggal, kode_daerah) DO UPDATE SET
+                harga = excluded.harga, updated_at = excluded.updated_at
+            WHERE harga != excluded.harga
+            """,
+            [(r.commodity_id, r.tanggal, r.kode_daerah, r.harga, now) for r in records],
+        )
+        return conn.total_changes - before
 
 
-def get_latest_prices_for_commodity(komoditas: str) -> list[dict[str, Any]]:
-    """
-    Get the latest prices for matching commodities across all regions.
-
-    Broadcasts run several times a day, so only the newest row for each
-    region and commodity is returned.
-    """
-    # Sanitize wildcards to prevent malicious matching
-    sanitized_komoditas = (
-        komoditas.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    )
-
+def get_collected_dates(kode_daerah: str) -> set[str]:
+    """Return dates that already have prices for a region."""
     with get_connection() as conn:
-        # Cari tanggal terbaru untuk komoditas ini
-        row = conn.execute(
-            "SELECT MAX(tanggal) as max_date "
-            "FROM price_history "
-            "WHERE komoditas LIKE ? ESCAPE '\\'",
-            (f"%{sanitized_komoditas}%",),
-        ).fetchone()
+        rows = conn.execute(
+            "SELECT DISTINCT tanggal FROM prices WHERE kode_daerah = ?",
+            (kode_daerah,),
+        ).fetchall()
+    return {row["tanggal"] for row in rows}
 
-        max_date = row["max_date"] if row else None
-        if not max_date:
-            return []
 
+def has_prices() -> bool:
+    """Tell whether any price has been collected."""
+    with get_connection() as conn:
+        return conn.execute("SELECT 1 FROM prices LIMIT 1").fetchone() is not None
+
+
+def get_region_prices(kode_daerah: str, since: str) -> list[dict[str, Any]]:
+    """Get all prices of a region since a date, newest first."""
+    with get_connection() as conn:
         rows = conn.execute(
             """
-            SELECT kode_daerah, komoditas, harga_int
-            FROM price_history
-            WHERE id IN (
-                SELECT MAX(id)
-                FROM price_history
-                WHERE komoditas LIKE ? ESCAPE '\\' AND tanggal = ?
-                GROUP BY kode_daerah, komoditas
-            )
-            ORDER BY harga_int ASC
+            SELECT p.commodity_id, c.nama AS komoditas, c.satuan,
+                   p.kode_daerah, p.tanggal, p.harga
+            FROM prices p JOIN commodities c ON c.id = p.commodity_id
+            WHERE p.kode_daerah = ? AND p.tanggal >= ?
+            ORDER BY p.tanggal DESC
             """,
-            (f"%{sanitized_komoditas}%", max_date),
+            (kode_daerah, since),
         ).fetchall()
-
     return [dict(row) for row in rows]
+
+
+def get_commodity_prices(commodity_id: int, since: str) -> list[dict[str, Any]]:
+    """
+    Get a commodity in all regions on one date, cheapest first.
+
+    Uses the newest date covering at least half of the best-covered date, so a
+    collection still in progress does not hide the other regions.
+    """
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            WITH cakupan AS (
+                SELECT tanggal, COUNT(*) AS jumlah FROM prices
+                WHERE commodity_id = :id AND tanggal >= :since GROUP BY tanggal
+            )
+            SELECT p.commodity_id, c.nama AS komoditas, c.satuan,
+                   p.kode_daerah, p.tanggal, p.harga
+            FROM prices p JOIN commodities c ON c.id = p.commodity_id
+            WHERE p.commodity_id = :id AND p.tanggal = (
+                SELECT MAX(tanggal) FROM cakupan
+                WHERE jumlah * 2 >= (SELECT MAX(jumlah) FROM cakupan)
+            )
+            ORDER BY p.harga, p.kode_daerah
+            """,
+            {"id": commodity_id, "since": since},
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_commodities() -> list[dict[str, Any]]:
+    """Get all known commodities by name."""
+    with get_connection() as conn:
+        rows = conn.execute("SELECT * FROM commodities ORDER BY nama").fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_broadcast_fingerprint(chat_id: int) -> str | None:
+    """Return the fingerprint of the last broadcast sent to a chat."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT sidik FROM broadcast_state WHERE chat_id = ?", (chat_id,)
+        ).fetchone()
+    return row["sidik"] if row else None
+
+
+def set_broadcast_fingerprint(chat_id: int, sidik: str) -> None:
+    """Remember the last broadcast sent to a chat."""
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO broadcast_state (chat_id, sidik) VALUES (?, ?)
+            ON CONFLICT(chat_id) DO UPDATE SET sidik = excluded.sidik
+            """,
+            (chat_id, sidik),
+        )

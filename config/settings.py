@@ -27,27 +27,34 @@ SISKAPERBAPO_TABLE_ENDPOINT = os.getenv(
     "SISKAPERBAPO_TABLE_ENDPOINT",
     "https://siskaperbapo.jatimprov.go.id/harga/tabel.nodesign/",
 ).strip()
+SP2KP_PRICE_ENDPOINT = os.getenv(
+    "SP2KP_PRICE_ENDPOINT",
+    "https://api-sp2kp.kemendag.go.id/report/api/average-price/"
+    "generate-perbandingan-harga",
+).strip()
+COLLECTION_DELAY = float(os.getenv("COLLECTION_DELAY", "0.3"))
 SCRAPING_TIMEOUT = int(os.getenv("SCRAPING_TIMEOUT", "30"))
 SCRAPING_RETRY_ATTEMPTS = int(os.getenv("SCRAPING_RETRY_ATTEMPTS", "3"))
 
 
-def parse_broadcast_times(value: str) -> list[tuple[int, int]]:
+def parse_times(value: str, name: str = "BROADCAST_TIME") -> list[tuple[int, int]]:
     """Parse comma-separated HH:MM values into sorted unique (hour, minute)."""
     times: set[tuple[int, int]] = set()
     for part in filter(None, (item.strip() for item in value.split(","))):
         match = re.fullmatch(r"(\d{1,2}):(\d{2})", part)
         if not match or int(match[1]) > 23 or int(match[2]) > 59:
             raise ValueError(
-                f"BROADCAST_TIME tidak valid: {part!r}. "
+                f"{name} tidak valid: {part!r}. "
                 "Gunakan format HH:MM, pisahkan dengan koma."
             )
         times.add((int(match[1]), int(match[2])))
     if not times:
-        raise ValueError("BROADCAST_TIME harus berisi minimal satu jam (HH:MM).")
+        raise ValueError(f"{name} harus berisi minimal satu jam (HH:MM).")
     return sorted(times)
 
 
 BROADCAST_TIME = os.getenv("BROADCAST_TIME", "08:00, 11:00, 14:00, 17:00").strip()
+COLLECTION_TIME = os.getenv("COLLECTION_TIME", "07:30, 13:30").strip()
 BROADCAST_SEND_DELAY = float(os.getenv("BROADCAST_SEND_DELAY", "0.5"))
 TIMEZONE = os.getenv("TIMEZONE", "Asia/Jakarta").strip()
 
@@ -65,4 +72,5 @@ def validate_required_settings() -> None:
             "TELEGRAM_BOT_TOKEN belum diatur. Copy .env.example ke .env "
             "lalu isi token BotFather."
         )
-    parse_broadcast_times(BROADCAST_TIME)
+    parse_times(BROADCAST_TIME)
+    parse_times(COLLECTION_TIME, "COLLECTION_TIME")

@@ -7,7 +7,7 @@ from typing import Any
 
 from matplotlib.figure import Figure
 
-from config.constants import DAERAH_LIST
+from config.regions import REGIONS
 from src.utils.logger import logger
 
 COLOR_CHEAPEST = "#2ecc71"
@@ -33,7 +33,7 @@ def generate_price_chart(komoditas: str, data: list[dict[str, Any]]) -> bytes | 
 
     Args:
         komoditas: Name of the commodity
-        data: List of dicts with 'kode_daerah' and 'harga_int', one per region
+        data: List of dicts with 'kode_daerah' and 'harga', one per region
 
     Returns:
         PNG image bytes, or None if failed
@@ -42,12 +42,12 @@ def generate_price_chart(komoditas: str, data: list[dict[str, Any]]) -> bytes | 
         return None
 
     try:
-        items = sorted(data, key=lambda item: item["harga_int"])
+        items = sorted(data, key=lambda item: item["harga"])
         # Keep the "Kab."/"Kota" prefix: Malang, Madiun, Kediri, etc. have both.
         regions = [
-            DAERAH_LIST.get(item["kode_daerah"], item["kode_daerah"]) for item in items
+            REGIONS.get(item["kode_daerah"], item["kode_daerah"]) for item in items
         ]
-        prices = [item["harga_int"] for item in items]
+        prices = [item["harga"] for item in items]
         min_price, max_price = prices[0], prices[-1]
 
         fig = Figure(figsize=(10, max(4, len(regions) * 0.3 + 2)))

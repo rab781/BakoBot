@@ -3,29 +3,39 @@
 from __future__ import annotations
 
 import asyncio
-from html import escape
 
+import requests
 from telegram import Update
 from telegram.constants import ChatAction
+from telegram.error import BadRequest
 from telegram.ext import ContextTypes
 
-from config.constants import DAERAH_LIST, MESSAGES
+from config.constants import MESSAGES
+from config.regions import LEGACY_REGION_CODES, PROVINCES, REGIONS
 from config.settings import USER_COMMAND_RATE_LIMIT, USER_COMMAND_RATE_PERIOD
 from src.bot.admin import notify_admin
-from src.bot.keyboards import build_region_keyboard
+from src.bot.keyboards import (
+    PERIODS,
+    build_commodity_keyboard,
+    build_period_keyboard,
+    build_province_keyboard,
+    build_region_keyboard,
+)
 from src.database.operations import (
+    get_commodities,
     get_user_by_chat_id,
     set_subscription_status,
     upsert_user_region,
-    get_latest_prices_for_commodity,
 )
-from src.scraper.siskaperbapo import scrape_harga
-from src.utils.formatters import format_harga_message, split_long_message
+from src.scraper.http_client import ScrapingError
+from src.services.analytics import PriceChange, compare_regions, region_changes
+from src.services.collector import RECENT_WORKDAYS, collect_region, recent_workdays
+from src.utils.formatters import format_comparison_message, format_harga_message
 from src.utils.logger import logger
 from src.utils.rate_limiter import RateLimiter
 from src.utils.visualizer import generate_price_chart
 
-MAX_COMMODITY_SUGGESTIONS = 20
+MENU_EXPIRED = "⌛ Menu ini sudah kedaluwarsa. Kirim /cek atau /daerah lagi."
 
 rate_limiter = RateLimiter(
     max_requests=USER_COMMAND_RATE_LIMIT, period_seconds=USER_COMMAND_RATE_PERIOD
@@ -40,8 +50,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     if update.message:
         await update.message.reply_text(MESSAGES["welcome"])
         await update.message.reply_text(
-            "📍 Silakan pilih daerah Anda:",
-            reply_markup=build_region_keyboard(),
+            "📍 Pilih provinsi Anda:",
+            reply_markup=build_province_keyboard(),
         )
 
 
@@ -55,8 +65,27 @@ async def daerah_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     """Handle /daerah command and show region selection."""
     if update.message:
         await update.message.reply_text(
-            "📍 Pilih daerah baru Anda:",
-            reply_markup=build_region_keyboard(),
+            "📍 Pilih provinsi:",
+            reply_markup=build_province_keyboard(),
+        )
+
+
+async def province_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Show the regions of a province, or the province list again."""
+    query = update.callback_query
+    if not query:
+        return
+    await query.answer()
+
+    kode = (query.data or "").removeprefix("prov:")
+    if kode in PROVINCES:
+        await query.edit_message_text(
+            f"📍 {PROVINCES[kode]}: pilih kabupaten/kota",
+            reply_markup=build_region_keyboard(kode),
+        )
+    else:
+        await query.edit_message_text(
+            "📍 Pilih provinsi:", reply_markup=build_province_keyboard()
         )
 
 
@@ -65,171 +94,187 @@ async def region_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     query = update.callback_query
     if not query:
         return
-
     await query.answer()
 
-    data = query.data or ""
-    kode_daerah = data.replace("region:", "", 1)
-
-    if kode_daerah not in DAERAH_LIST:
+    kode = (query.data or "").removeprefix("region:")
+    kode = LEGACY_REGION_CODES.get(kode, kode)  # buttons in old messages
+    if kode not in REGIONS:
         await query.edit_message_text(
             "❌ Daerah tidak valid. Silakan coba lagi dengan /daerah."
         )
         return
 
     user = update.effective_user
-    full_name = user.full_name if user else None
-    username = user.username if user else None
-    message_chat = getattr(query.message, "chat", None)
-    chat_id = getattr(message_chat, "id", None) or query.from_user.id
-
-    if chat_id is None:
-        await query.edit_message_text(MESSAGES["error"])
-        return
-
+    chat_id = update.effective_chat.id if update.effective_chat else query.from_user.id
     upsert_user_region(
         chat_id=chat_id,
-        kode_daerah=kode_daerah,
-        username=username,
-        full_name=full_name,
+        kode_daerah=kode,
+        username=user.username if user else None,
+        full_name=user.full_name if user else None,
+    )
+    await query.edit_message_text(
+        f"✅ Daerah berhasil disimpan: {REGIONS[kode]}\n\n"
+        "Gunakan /cek untuk melihat harga."
     )
 
-    await query.edit_message_text(
-        f"✅ Daerah berhasil disimpan: {DAERAH_LIST[kode_daerah]}\n\n"
-        "Gunakan /cek untuk melihat harga komoditas saat ini."
-    )
+
+async def _load_changes(kode_daerah: str, period_days: int) -> list[PriceChange]:
+    """Read stored prices, fetching this region now if none are stored yet."""
+    changes = await asyncio.to_thread(region_changes, kode_daerah, period_days)
+    if not changes:
+        days = recent_workdays(RECENT_WORKDAYS)
+        await asyncio.to_thread(collect_region, kode_daerah, days)
+        changes = await asyncio.to_thread(region_changes, kode_daerah, period_days)
+    return changes
 
 
 async def cek_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Handle /cek command and send latest commodity prices."""
-    if not update.message:
+    """Handle /cek command and send the latest prices of the user's region."""
+    if not update.message or not update.effective_chat:
         return
 
-    chat_id = update.effective_chat.id if update.effective_chat else None
-    if chat_id is None:
-        await update.message.reply_text(MESSAGES["error"])
-        return
-
+    chat_id = update.effective_chat.id
     if rate_limiter.is_limited(str(chat_id)):
+        await update.message.reply_text(MESSAGES["rate_limit"])
+        return
+
+    user = get_user_by_chat_id(chat_id)
+    kode = str(user["kode_daerah"]) if user else ""
+    if kode not in REGIONS:
+        await update.message.reply_text(MESSAGES["no_region"])
+        return
+
+    await context.bot.send_chat_action(chat_id=chat_id, action=ChatAction.TYPING)
+    try:
+        changes = await _load_changes(kode, 1)
+    except (requests.RequestException, ScrapingError):
+        logger.exception("On-demand collection failed for %s", kode)
         await update.message.reply_text(
-            MESSAGES.get(
-                "rate_limit", "⏱️ Terlalu banyak permintaan. Mohon tunggu sebentar."
-            )
+            MESSAGES["source_failed"].format(daerah=REGIONS[kode])
+        )
+        return
+
+    if not changes:
+        await update.message.reply_text(
+            MESSAGES["no_data"].format(daerah=REGIONS[kode])
+        )
+        return
+    await update.message.reply_text(
+        format_harga_message(kode, changes), reply_markup=build_period_keyboard(1)
+    )
+
+
+async def cek_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Change the comparison period of a /cek message."""
+    query = update.callback_query
+    if not query or not update.effective_chat:
+        return
+    await query.answer()
+
+    period = (query.data or "").removeprefix("cek:")
+    user = get_user_by_chat_id(update.effective_chat.id)
+    kode = str(user["kode_daerah"]) if user else ""
+    if period not in {str(days) for days in PERIODS} or kode not in REGIONS:
+        await query.edit_message_text(MENU_EXPIRED)
+        return
+
+    changes = await asyncio.to_thread(region_changes, kode, int(period))
+    if not changes:
+        await query.edit_message_text(MESSAGES["no_data"].format(daerah=REGIONS[kode]))
+        return
+    try:
+        await query.edit_message_text(
+            format_harga_message(kode, changes),
+            reply_markup=build_period_keyboard(int(period)),
+        )
+    except BadRequest as exc:
+        # Tapping the active button changes nothing, which Telegram rejects.
+        if "not modified" not in str(exc).lower():
+            raise
+
+
+async def termurah_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handle /termurah: compare one commodity across Java."""
+    if not update.message or not update.effective_chat:
+        return
+    if rate_limiter.is_limited(str(update.effective_chat.id)):
+        await update.message.reply_text(MESSAGES["rate_limit"])
+        return
+
+    commodities = await asyncio.to_thread(get_commodities)
+    if not commodities:
+        await update.message.reply_text(
+            "⏳ Harga se-Jawa sedang dikumpulkan. Coba lagi beberapa menit lagi."
+        )
+        return
+
+    keyword = " ".join(context.args or []).strip().lower()
+    matches = [item for item in commodities if keyword in item["nama"].lower()]
+    exact = [item for item in matches if item["nama"].lower() == keyword]
+    if len(exact or matches) == 1:
+        await _send_comparison(update, context, (exact or matches)[0]["id"])
+        return
+
+    text = "🔎 Pilih komoditas:"
+    if not matches:
+        text = "❌ Komoditas itu tidak ada di data. Pilih salah satu:"
+    await update.message.reply_text(
+        text, reply_markup=build_commodity_keyboard(matches or commodities)
+    )
+
+
+async def commodity_callback(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    """Send the comparison for a commodity button."""
+    query = update.callback_query
+    if not query or not update.effective_chat:
+        return
+    if rate_limiter.is_limited(str(update.effective_chat.id)):
+        await query.answer(MESSAGES["rate_limit"], show_alert=True)
+        return
+    await query.answer()
+
+    commodity_id = (query.data or "").removeprefix("kom:")
+    if not (commodity_id.isascii() and commodity_id.isdigit()):
+        await query.edit_message_text(MENU_EXPIRED)
+        return
+    await _send_comparison(update, context, int(commodity_id))
+
+
+async def _send_comparison(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, commodity_id: int
+) -> None:
+    """Send the Java-wide summary, with a chart of the user's province."""
+    if not update.effective_chat:
+        return
+    chat_id = update.effective_chat.id
+    rows = await asyncio.to_thread(compare_regions, commodity_id)
+    if not rows:
+        await context.bot.send_message(
+            chat_id=chat_id, text="❌ Belum ada harga terbaru untuk komoditas itu."
         )
         return
 
     user = get_user_by_chat_id(chat_id)
-    if not user or not user.get("kode_daerah"):
-        await update.message.reply_text(
-            "❌ Anda belum memilih daerah. Gunakan /start atau /daerah terlebih dahulu."
-        )
-        return
-
-    kode_daerah = str(user["kode_daerah"])
-
-    loading_message = await update.message.reply_text(MESSAGES["loading"])
-
-    # Show typing action while scraping
-    await context.bot.send_chat_action(chat_id=chat_id, action=ChatAction.TYPING)
-
-    records = await asyncio.to_thread(scrape_harga, kode_daerah)
-    message = format_harga_message(kode_daerah, records)
-
-    try:
-        await loading_message.delete()
-    except Exception:
-        logger.debug("Failed deleting loading message", exc_info=True)
-
-    for chunk in split_long_message(message):
-        await update.message.reply_text(chunk)
-
-
-async def termurah_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Handle /termurah command."""
-    if not update.message or not update.effective_user:
-        return
-
-    user_id = update.effective_user.id
-    if rate_limiter.is_limited(str(user_id)):
-        await update.message.reply_text(
-            MESSAGES.get(
-                "rate_limit", "⏱️ Terlalu banyak permintaan. Mohon tunggu sebentar."
-            )
-        )
-        return
-
-    if not context.args:
-        await update.message.reply_text(
-            "❌ *Format salah.*\n\n"
-            "Gunakan: `/termurah <nama_komoditas>`\n"
-            "Contoh: `/termurah beras premium`",
-            parse_mode="Markdown",
-        )
-        return
-
-    komoditas = " ".join(context.args).lower()
-    if len(komoditas) > 50:
-        await update.message.reply_text(
-            "❌ Nama komoditas terlalu panjang (maksimal 50 karakter)."
-        )
-        return
-
-    loading_msg = await update.message.reply_text(
-        "⏳ Sedang mencari harga lintas daerah dan menggambar grafik..."
+    kode = str(user["kode_daerah"]) if user else ""
+    province = kode[:2] if kode in REGIONS else "35"
+    await context.bot.send_message(
+        chat_id=chat_id, text=format_comparison_message(rows, province)
     )
 
-    # Show photo upload action while finding prices and generating chart
-    await context.bot.send_chat_action(
-        chat_id=update.effective_chat.id, action=ChatAction.UPLOAD_PHOTO
-    )
-
-    try:
-        data = await asyncio.to_thread(get_latest_prices_for_commodity, komoditas)
-
-        if not data:
-            await loading_msg.edit_text(
-                f"❌ Data untuk komoditas <b>{escape(komoditas.upper())}</b> "
-                "tidak ditemukan.\n"
-                "Pastikan ejaannya benar (contoh: beras premium, cabai rawit).",
-                parse_mode="HTML",
-            )
-            return
-
-        # "beras" matches several commodities; one chart must compare only one.
-        names = sorted({row["komoditas"] for row in data})
-        exact = [name for name in names if name.lower() == komoditas]
-        if len(names) > 1 and not exact:
-            shown = names[:MAX_COMMODITY_SUGGESTIONS]
-            choices = "\n".join(f"/termurah {name.lower()}" for name in shown)
-            hidden = len(names) - len(shown)
-            more = f"\n…dan {hidden} lainnya." if hidden else ""
-            await loading_msg.edit_text(
-                f"🔎 Ada {len(names)} komoditas yang cocok. "
-                f"Kirim salah satu:\n\n{choices}{more}"
-            )
-            return
-
-        selected = exact[0] if exact else names[0]
-        data = [row for row in data if row["komoditas"] == selected]
-        chart = await asyncio.to_thread(generate_price_chart, selected, data)
-
-        if not chart:
-            await loading_msg.edit_text("❌ Terjadi kesalahan saat me-render grafik.")
-            return
-
-        # Send photo
-        await update.message.reply_photo(
-            photo=chart,
-            caption=f"📊 Peta Harga Lintas Daerah: <b>{escape(selected.upper())}</b>"
-            f"\n\nMenampilkan {len(data)} daerah.",
-            parse_mode="HTML",
-        )
-
-        await loading_msg.delete()
-
-    except Exception:
-        logger.exception("Error in termurah_command")
-        await loading_msg.edit_text(MESSAGES["error"])
+    local = [
+        {"kode_daerah": row.kode_daerah, "harga": row.harga}
+        for row in rows
+        if row.kode_daerah.startswith(province)
+    ]
+    if len(local) < 2:
+        return
+    await context.bot.send_chat_action(chat_id=chat_id, action=ChatAction.UPLOAD_PHOTO)
+    title = f"{rows[0].komoditas}, {PROVINCES[province]}"
+    chart = await asyncio.to_thread(generate_price_chart, title, local)
+    if chart:
+        await context.bot.send_photo(chat_id=chat_id, photo=chart, caption=title)
 
 
 async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

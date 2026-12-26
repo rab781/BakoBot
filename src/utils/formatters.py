@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Iterable
+from statistics import median
 
 from config.constants import (
-    DAERAH_LIST,
+    DATA_SOURCE,
     DEFAULT_COMMODITY_EMOJI,
     KOMODITAS_EMOJI_MAP,
     SAFE_TELEGRAM_MESSAGE_LIMIT,
 )
-from src.utils.clock import today_local
+from config.regions import PROVINCES, REGIONS
+from src.services.analytics import PriceChange, is_outlier
 
 
 def get_emoji_for_commodity(name: str) -> str:
@@ -23,44 +24,83 @@ def get_emoji_for_commodity(name: str) -> str:
     return DEFAULT_COMMODITY_EMOJI
 
 
-def format_harga_message(
-    kode_daerah: str,
-    records: Iterable[dict[str, str]],
-    tanggal: date | None = None,
-) -> str:
-    """Format scraped records into a Telegram message."""
-    selected_date = tanggal or today_local()
-    daerah_name = DAERAH_LIST.get(kode_daerah, kode_daerah)
-    items = list(records)
+def format_rupiah(value: int) -> str:
+    """Format an integer as rupiah."""
+    return f"Rp {value:,}".replace(",", ".")
 
-    if not items:
-        return (
-            f"❌ Data harga belum tersedia untuk {daerah_name}.\n"
-            "Silakan coba lagi nanti."
+
+def format_date(iso_date: str) -> str:
+    """Format an ISO date as DD-MM-YYYY."""
+    return date.fromisoformat(iso_date).strftime("%d-%m-%Y")
+
+
+def format_change(change: PriceChange) -> str:
+    """Describe a price change, never presenting missing data as 0%."""
+    if change.persen is None or change.selisih is None:
+        return "belum ada pembanding"
+    if change.selisih == 0:
+        return "➖ tetap"
+    icon = "🔺 +" if change.selisih > 0 else "🔻 −"
+    amount = f"{abs(change.selisih):,}".replace(",", ".")
+    percent = f"{abs(change.persen):.1f}".replace(".", ",")
+    return f"{icon}{amount} ({percent}%)"
+
+
+def format_harga_message(kode_daerah: str, changes: list[PriceChange]) -> str:
+    """Format the latest prices of a region."""
+    newest = max(change.tanggal for change in changes)
+    lines = [f"💰 {REGIONS[kode_daerah]}, data {format_date(newest)}", ""]
+    for change in changes:
+        stale = ""
+        if change.tanggal != newest:
+            stale = f" ({format_date(change.tanggal)})"
+        lines.append(
+            f"{get_emoji_for_commodity(change.komoditas)} {change.komoditas}{stale}\n"
+            f"      {format_rupiah(change.harga)}/{change.satuan}  "
+            f"{format_change(change)}"
         )
 
-    lines = [
-        "🌾 Harga Komoditas Siskaperbapo",
-        f"📍 Daerah: {daerah_name}",
-        f"📅 Tanggal: {selected_date.strftime('%d-%m-%Y')}",
-        "",
-    ]
-
-    for item in items:
-        komoditas = item.get("komoditas", "-")
-        satuan = item.get("satuan", "")
-        harga = item.get("harga", "-")
-        emoji = get_emoji_for_commodity(komoditas)
-        satuan_text = f"/{satuan}" if satuan and satuan != "-" else ""
-        lines.append(f"{emoji} {komoditas}: Rp {harga}{satuan_text}")
-
-    lines.extend(
-        [
-            "",
-            "Sumber: Siskaperbapo Jawa Timur",
-        ]
-    )
+    compared = {c.tanggal_lama for c in changes if c.tanggal_lama}
+    lines.append("")
+    if compared:
+        lines.append(f"Dibanding data {format_date(max(compared))}")
+    lines.append(f"Sumber: {DATA_SOURCE}. Harga pantauan, bukan harga tawar.")
     return "\n".join(lines)
+
+
+def format_comparison_message(rows: list[PriceChange], kode_provinsi: str) -> str:
+    """Summarise the cheapest and most expensive regions of a commodity."""
+    prices = [row.harga for row in rows]
+
+    def lines(items: list[PriceChange]) -> list[str]:
+        return [
+            f"• {REGIONS[row.kode_daerah]}: {format_rupiah(row.harga)}"
+            + (" ⚠️ perlu dicek" if is_outlier(row.harga, prices) else "")
+            for row in items
+        ]
+
+    middle = format_rupiah(int(median(prices)))
+    count = min(5, len(rows) // 2) or 1
+    province = [row for row in rows if row.kode_daerah.startswith(kode_provinsi)]
+    parts = [
+        f"📊 {rows[0].komoditas} per {rows[0].satuan}, "
+        f"data {format_date(rows[0].tanggal)}",
+        f"{len(rows)} daerah di Jawa, harga tengah {middle}",
+        "",
+        "Termurah:",
+        *lines(rows[:count]),
+        "",
+        "Termahal:",
+        *lines(rows[::-1][:count]),
+    ]
+    if province:
+        parts += [
+            "",
+            f"Termurah di {PROVINCES[kode_provinsi]}: "
+            f"{REGIONS[province[0].kode_daerah]}, {format_rupiah(province[0].harga)}",
+        ]
+    parts += ["", f"Sumber: {DATA_SOURCE}"]
+    return "\n".join(parts)
 
 
 def split_long_message(

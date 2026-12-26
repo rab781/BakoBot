@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from src.database.operations import init_db
+from src.database.operations import has_prices, init_db
 from telegram import BotCommand, Update
 from telegram.ext import (
     Application,
@@ -15,18 +15,22 @@ from telegram.ext import (
 
 from config.settings import (
     BROADCAST_TIME,
+    COLLECTION_TIME,
     TELEGRAM_BOT_TOKEN,
     TIMEZONE,
-    parse_broadcast_times,
+    parse_times,
     validate_required_settings,
 )
-from src.bot.broadcast import broadcast_daily_prices
+from src.bot.broadcast import broadcast_daily_prices, collect_prices
 from src.database.backup import backup_database
 from src.bot.handlers import (
+    cek_callback,
     cek_command,
+    commodity_callback,
     daerah_command,
     error_handler,
     help_command,
+    province_callback,
     region_callback,
     start_command,
     stop_command,
@@ -42,7 +46,7 @@ async def post_init(app: Application) -> None:
         BotCommand("start", "Mulai menggunakan bot"),
         BotCommand("help", "Tampilkan bantuan"),
         BotCommand("cek", "Cek harga komoditas saat ini"),
-        BotCommand("termurah", "Cari harga termurah (misal: /termurah beras)"),
+        BotCommand("termurah", "Bandingkan harga antar daerah"),
         BotCommand("daerah", "Pilih atau ganti daerah"),
         BotCommand("stop", "Berhenti menerima update otomatis"),
     ]
@@ -50,16 +54,25 @@ async def post_init(app: Application) -> None:
 
     scheduler = AsyncIOScheduler(timezone=TIMEZONE)
 
-    for hour, minute in parse_broadcast_times(BROADCAST_TIME):
-        scheduler.add_job(
-            broadcast_daily_prices,
-            "cron",
-            hour=hour,
-            minute=minute,
-            args=[app.bot],
-            id=f"daily_broadcast_{hour:02d}{minute:02d}",
-            replace_existing=True,
-        )
+    for name, times, job in (
+        ("collection", parse_times(COLLECTION_TIME, "COLLECTION_TIME"), collect_prices),
+        ("broadcast", parse_times(BROADCAST_TIME), broadcast_daily_prices),
+    ):
+        for hour, minute in times:
+            scheduler.add_job(
+                job,
+                "cron",
+                hour=hour,
+                minute=minute,
+                args=[app.bot],
+                id=f"{name}_{hour:02d}{minute:02d}",
+                replace_existing=True,
+                misfire_grace_time=3600,
+            )
+
+    if not await asyncio.to_thread(has_prices):
+        logger.info("No stored prices yet; starting first collection")
+        scheduler.add_job(collect_prices, args=[app.bot], id="first_collection")
 
     async def run_backup():
         await asyncio.to_thread(backup_database)
@@ -74,7 +87,11 @@ async def post_init(app: Application) -> None:
     )
 
     scheduler.start()
-    logger.info("Scheduler started. Broadcast at %s, Backup at 00:00", BROADCAST_TIME)
+    logger.info(
+        "Scheduler started. Collection at %s, broadcast at %s, backup at 00:00",
+        COLLECTION_TIME,
+        BROADCAST_TIME,
+    )
 
 
 def build_application() -> Application:
@@ -89,7 +106,10 @@ def build_application() -> Application:
     app.add_handler(CommandHandler("termurah", termurah_command))
     app.add_handler(CommandHandler("daerah", daerah_command))
     app.add_handler(CommandHandler("stop", stop_command))
+    app.add_handler(CallbackQueryHandler(province_callback, pattern="^prov:"))
     app.add_handler(CallbackQueryHandler(region_callback, pattern="^region:"))
+    app.add_handler(CallbackQueryHandler(cek_callback, pattern="^cek:"))
+    app.add_handler(CallbackQueryHandler(commodity_callback, pattern="^kom:"))
 
     app.add_error_handler(error_handler)
     return app

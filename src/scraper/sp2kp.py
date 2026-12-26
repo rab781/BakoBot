@@ -1,0 +1,65 @@
+"""SP2KP (Ministry of Trade) price source.
+
+These are the endpoints used by the public SP2KP pages; they are undocumented and
+may change. Prices are one figure per regency/city. Weekends and holidays come back
+as 0, which means "no data", and an unknown region also answers with zeros.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import date
+
+from config.settings import SP2KP_PRICE_ENDPOINT
+from src.scraper.http_client import ScrapingError, post_form
+
+
+@dataclass(frozen=True)
+class PriceRecord:
+    """One commodity price in one region on one day."""
+
+    commodity_id: int
+    komoditas: str
+    satuan: str
+    kode_daerah: str
+    tanggal: str
+    harga: int
+
+
+def fetch_prices(kode_daerah: str, day: date, other_day: date) -> list[PriceRecord]:
+    """Fetch prices for two days (the endpoint always compares a pair)."""
+    body = post_form(
+        SP2KP_PRICE_ENDPOINT,
+        {
+            "tanggal": day.isoformat(),
+            "tanggal_pembanding": other_day.isoformat(),
+            "kode_provinsi": kode_daerah[:2],
+            "kode_kab_kota": kode_daerah,
+        },
+    )
+    try:
+        payload = json.loads(body)
+        if payload["status"] != "success" or not payload["data"]:
+            raise ScrapingError("SP2KP tidak mengembalikan daftar komoditas")
+        records = []
+        for row in payload["data"]:
+            for tanggal, value in (
+                (day.isoformat(), row["harga"]),
+                (other_day.isoformat(), row["harga_pembanding"]),
+            ):
+                harga = round(value or 0)
+                if harga > 0:
+                    records.append(
+                        PriceRecord(
+                            commodity_id=int(row["variant_id"]),
+                            komoditas=str(row["variant_nama"]).strip(),
+                            satuan=str(row["satuan_display"]).strip(),
+                            kode_daerah=kode_daerah,
+                            tanggal=tanggal,
+                            harga=harga,
+                        )
+                    )
+        return records
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ScrapingError(f"Format jawaban SP2KP berubah: {exc!r}") from exc

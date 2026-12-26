@@ -24,6 +24,9 @@
 >   dan menunggu 60 detik setelah satu daerah gagal.
 > - `/naikturun` memakai alur dan tombol `/cek` (awalan callback `nt:`), dengan peringkat
 >   dari `top_movers`. "Kemarin" berarti data terakhir sebelumnya, dan tanggalnya ditulis.
+> - Tampilan web: papan harga semua komoditas, peta dengan label di titik termurah/termahal,
+>   detail daerah di bawah peta, lalu daftar di samping kalkulator. `deploy/web-publik.sh`
+>   membuka web ke publik lewat Tailscale Funnel.
 > - Web statis lewat nginx: bot menulis `public/harga.json` (30 tanggal terakhir) secara
 >   atomik setelah koleksi. Tidak ada server aplikasi, jadi web tidak menyentuh database.
 > - Kode Siskaperbapo (`siskaperbapo.py`, `parser.py`, `url_builder.py`) disimpan tetapi

@@ -80,7 +80,16 @@ baru secara otomatis. Tabel `price_history` lama tidak diubah.
 Skrip VPS memasang nginx, jadi web terbuka di `http://IP-SERVER` dan alamatnya muncul di
 `/help` dan `/termurah` (atur lewat `WEB_URL` di `.env`).
 
-Siapa pun yang tahu alamatnya bisa membuka web ini. Untuk HTTPS dibutuhkan domain:
+Komputer tanpa IP publik yang memakai Tailscale bisa membuka web ke publik lewat Tailscale
+Funnel, dengan HTTPS dan tanpa domain. Yang dibuka hanya halaman web di port 80:
+
+```bash
+sudo bash /opt/bakobot/deploy/web-publik.sh
+```
+
+Tambahkan `tutup` di akhir perintah itu untuk menutupnya lagi.
+
+Di server dengan IP publik, siapa pun yang tahu alamatnya bisa membuka web ini. Untuk HTTPS dibutuhkan domain:
 arahkan domain ke IP server, isi `server_name` di `/etc/nginx/sites-available/bakobot`, lalu
 pasang certbot. Pembaruan tidak menimpa file itu.
 

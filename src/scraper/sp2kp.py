@@ -8,6 +8,7 @@ as 0, which means "no data", and an unknown region also answers with zeros.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from dataclasses import dataclass
 from datetime import date
@@ -18,6 +19,10 @@ from src.scraper.http_client import ScrapingError, post_form
 from src.utils.logger import logger
 
 UNREADABLE_RETRY_DELAY = 2
+# The source announces a limit of 100 requests per minute; stay at 75 or fewer.
+MIN_INTERVAL = 0.8
+_turn_lock = threading.Lock()
+_next_turn = 0.0
 
 
 @dataclass(frozen=True)
@@ -33,8 +38,19 @@ class PriceRecord:
     jenis: str = "eceran"
 
 
+def _wait_turn() -> None:
+    """Space out requests, also between a collection and a user's /cek."""
+    global _next_turn
+    with _turn_lock:
+        now = time.monotonic()
+        turn = max(now, _next_turn)
+        _next_turn = turn + MIN_INTERVAL
+    time.sleep(turn - now)
+
+
 def _post_json(form: dict[str, str]) -> Any:
     """Post the form; the source now and then answers 200 without valid JSON."""
+    _wait_turn()
     body = post_form(SP2KP_PRICE_ENDPOINT, form)
     try:
         return json.loads(body)
@@ -42,6 +58,7 @@ def _post_json(form: dict[str, str]) -> Any:
         logger.warning("SP2KP sent unreadable answer, retrying: %r", body[:120])
 
     time.sleep(UNREADABLE_RETRY_DELAY)
+    _wait_turn()
     body = post_form(SP2KP_PRICE_ENDPOINT, form)
     try:
         return json.loads(body)

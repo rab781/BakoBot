@@ -441,3 +441,26 @@ def test_web_export_keeps_bi_apart(db, tmp_path, monkeypatch):
     assert data["tanggal"] == ["2026-12-23"]
     assert data["bi"]["grosir"]["tanggal"] == ["2026-12-25"]
     assert data["bi"]["grosir"]["komoditas"][0]["p"] == {"3509": [60000]}
+
+
+def test_sp2kp_requests_are_spaced_out(monkeypatch):
+    waits = []
+    monkeypatch.setattr(sp2kp, "MIN_INTERVAL", 0.8)
+    monkeypatch.setattr(sp2kp, "_next_turn", 0.0)
+    monkeypatch.setattr(sp2kp.time, "monotonic", lambda: 100.0)
+    monkeypatch.setattr(sp2kp.time, "sleep", waits.append)
+    monkeypatch.setattr(sp2kp, "post_form", lambda *_: response())
+    for _ in range(3):
+        sp2kp.fetch_prices("3509", date(2026, 12, 24), WED)
+    assert waits == pytest.approx([0, 0.8, 1.6])
+
+
+def test_collection_pauses_after_a_failure(db, monkeypatch):
+    sleep = MagicMock()
+    monkeypatch.setattr(collector, "FAILURE_PAUSE", 60)
+    monkeypatch.setattr(collector.time, "sleep", sleep)
+    fetch = MagicMock(side_effect=[ScrapingError("<!DOCTYPE html>")] + [[]] * 200)
+    monkeypatch.setattr(collector, "fetch_prices", fetch)
+    result = collector.collect_all([WED])
+    assert not result.failed
+    assert [call.args[0] for call in sleep.call_args_list].count(60) == 1

@@ -22,6 +22,7 @@ from src.utils.logger import logger
 
 RECENT_WORKDAYS = 4
 MAX_CONSECUTIVE_FAILURES = 5
+FAILURE_PAUSE = 60  # seconds; request limits are counted per minute
 _lock = threading.Lock()
 
 
@@ -93,6 +94,7 @@ def _run(
                         # The source itself is down: do not hammer it.
                         result.aborted = True
                         return result
+                    time.sleep(FAILURE_PAUSE)
                 if on_progress:
                     on_progress(done, len(pending))
             pending = list(result.failed)

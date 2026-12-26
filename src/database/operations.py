@@ -502,6 +502,15 @@ def get_commodities(jenis: str = "eceran") -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def get_commodity(commodity_id: int) -> dict[str, Any] | None:
+    """Get one commodity by id."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM commodities WHERE id = ?", (commodity_id,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
 def get_broadcast_fingerprint(chat_id: int) -> str | None:
     """Return the fingerprint of the last broadcast sent to a chat."""
     with get_connection() as conn:

@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from config.regions import PROVINCES, REGIONS
 from src.services.analytics import PriceChange
-from src.services.preferences import Preferences
+from src.services.calculator import Calculation
+from src.services.preferences import MAX_ONGKOS, Preferences
 
 PRICE_TYPES = {"eceran": "Eceran", "grosir": "Grosir", "produsen": "Produsen"}
 MODE_LABELS = {"bi": "Produsen → grosir", "eceran": "Eceran → eceran"}
 ONGKOS_CHOICES = (500, 1000, 2000, 3000, 5000)
 SUSUT_CHOICES = (0, 2, 5, 10, 15)
+JUMLAH_CHOICES = (50, 100, 500, 1000)
 PERIODS = {1: "Data sebelumnya", 7: "7 hari", 30: "30 hari"}
 
 
@@ -102,10 +105,17 @@ def _choice(label: str, chosen: bool, data: str) -> InlineKeyboardButton:
     return InlineKeyboardButton(f"✓ {label}" if chosen else label, callback_data=data)
 
 
-def build_opportunity_keyboard(mode: str) -> InlineKeyboardMarkup:
-    """Build price basis and settings buttons for /peluang."""
+def build_opportunity_keyboard(
+    mode: str, calculations: list[Calculation]
+) -> InlineKeyboardMarkup:
+    """Build calculator, price basis and settings buttons for /peluang."""
+    calculate = [
+        InlineKeyboardButton(f"🧮 {number}", callback_data=f"hb:{calc.encode()}")
+        for number, calc in enumerate(calculations, 1)
+    ]
     return InlineKeyboardMarkup(
         [
+            *_grid(calculate, 5),
             [
                 _choice(label, key == mode, f"pel:{key}")
                 for key, label in MODE_LABELS.items()
@@ -214,3 +224,31 @@ def build_favorite_choice_keyboard(
     ]
     done = [InlineKeyboardButton("« Selesai", callback_data="fav:lihat")]
     return InlineKeyboardMarkup([*_grid(buttons), done])
+
+
+def build_calculator_keyboard(calc: Calculation) -> InlineKeyboardMarkup:
+    """Build buttons that nudge the prices and change the quantity."""
+    rows = []
+    for field in ("beli", "jual"):
+        price = getattr(calc, field)
+        step = 500 if price >= 20000 else 100
+        row = []
+        for sign, change in (("−", -step), ("+", step)):
+            if 0 < price + change <= MAX_ONGKOS:
+                other = replace(calc, **{field: price + change})
+                label = f"{field.capitalize()} {sign}{step}"
+                row.append(
+                    InlineKeyboardButton(label, callback_data=f"hit:{other.encode()}")
+                )
+        rows.append(row)
+    rows.append(
+        [
+            _choice(
+                f"{jumlah:,}".replace(",", "."),
+                jumlah == calc.jumlah,
+                f"hit:{replace(calc, jumlah=jumlah).encode()}",
+            )
+            for jumlah in JUMLAH_CHOICES
+        ]
+    )
+    return InlineKeyboardMarkup(rows)

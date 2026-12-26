@@ -28,6 +28,7 @@ class Quote:
     harga: int
     tanggal: str
     sejak: str
+    commodity_id: int = 0
 
     @property
     def lama(self) -> bool:
@@ -75,8 +76,10 @@ def _latest_quotes(jenis: str) -> dict[tuple[str, str], list[Quote]]:
     """Return each region's newest price per (name, unit), and its age."""
     since = today_local() - timedelta(days=HISTORY_DAYS)
     history: dict[tuple[str, str, str], list] = {}
+    ids: dict[tuple[str, str], int] = {}
     for row in get_type_prices(jenis, since.isoformat()):
         key = (row["komoditas"], row["satuan"], row["kode_daerah"])
+        ids[key[:2]] = row["commodity_id"]
         history.setdefault(key, []).append((row["tanggal"], row["harga"]))
 
     quotes: dict[tuple[str, str], list[Quote]] = {}
@@ -89,7 +92,7 @@ def _latest_quotes(jenis: str) -> dict[tuple[str, str], list[Quote]]:
                 break
             sejak = day
         quotes.setdefault((komoditas, satuan), []).append(
-            Quote(komoditas, kode, harga, tanggal, sejak)
+            Quote(komoditas, kode, harga, tanggal, sejak, ids[komoditas, satuan])
         )
     return quotes
 

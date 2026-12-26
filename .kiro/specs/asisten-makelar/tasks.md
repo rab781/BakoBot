@@ -33,7 +33,7 @@
 ## Fase 4: Alat makelar
 - [x] 11. Pengaturan daerah jangkauan, ongkos, dan susut _R8.2, R8.3_
 - [x] 12. `services/opportunity.py` dan `/peluang` _R8.1–R8.7_
-- [ ] 13. Kalkulator `/hitung` _R9.1–R9.3_
+- [x] 13. Kalkulator `/hitung` _R9.1–R9.3_
 - [x] 14. Alarm harga _R10.1–R10.3_
 
 **Gerbang fase 4:** minta 2–3 makelar mencoba, lalu bandingkan angka peluang dengan harga nyata.

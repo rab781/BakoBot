@@ -67,6 +67,8 @@ baru secara otomatis. Tabel `price_history` lama tidak diubah.
 - `/naikturun` untuk 5 kenaikan dan 5 penurunan terbesar di daerah Anda.
 - `/favorit` untuk memilih hingga 15 barang. Kiriman harian berisi favorit dan yang paling
   bergerak, bukan seluruh daftar.
+- `/hitung 30000 45000 100` untuk modal, untung bersih, dan harga impas (beli, jual, jumlah).
+  Bisa juga dibuka dari tombol 🧮 di `/peluang`.
 - `/alarm` untuk diberi tahu saat harga mencapai batas, misalnya
   `/alarm grosir cabai rawit merah di atas 70000`. Maksimal 10, dicek tiap pengambilan harga.
 - `/stop` untuk berhenti berlangganan, `/help` untuk bantuan.

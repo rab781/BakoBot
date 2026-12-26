@@ -40,6 +40,7 @@ from src.database.operations import (
 )
 from src.scraper.http_client import ScrapingError
 from src.services.analytics import PriceChange, compare_regions, region_changes
+from src.services.calculator import DEFAULT_JUMLAH, Calculation
 from src.services.collector import RECENT_WORKDAYS, collect_region, recent_workdays
 from src.services.opportunity import MODES, find_opportunities
 from src.services.preferences import (
@@ -369,12 +370,30 @@ async def edit_message(
             raise
 
 
-async def _opportunity_text(chat_id: int, kode: str, mode: str) -> str:
+async def _opportunity_view(
+    chat_id: int, kode: str, mode: str
+) -> tuple[str, InlineKeyboardMarkup]:
     prefs = await asyncio.to_thread(load_preferences, chat_id, kode)
     result = await asyncio.to_thread(
         find_opportunities, mode, set(prefs.provinsi), prefs.ongkos, prefs.susut
     )
-    return format_opportunity_message(mode, result, prefs)
+    calculations = [
+        Calculation(
+            item.beli.harga,
+            item.jual.harga,
+            DEFAULT_JUMLAH,
+            prefs.ongkos,
+            prefs.susut,
+            item.beli.commodity_id,
+            item.beli.kode_daerah,
+            item.jual.kode_daerah,
+        )
+        for item in result.peluang
+    ]
+    return (
+        format_opportunity_message(mode, result, prefs),
+        build_opportunity_keyboard(mode, calculations),
+    )
 
 
 async def peluang_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -390,10 +409,8 @@ async def peluang_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if not kode:
         await update.message.reply_text(MESSAGES["no_region"])
         return
-    await update.message.reply_text(
-        await _opportunity_text(chat_id, kode, "bi"),
-        reply_markup=build_opportunity_keyboard("bi"),
-    )
+    text, markup = await _opportunity_view(chat_id, kode, "bi")
+    await update.message.reply_text(text, reply_markup=markup)
 
 
 async def peluang_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -409,8 +426,8 @@ async def peluang_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     if mode not in MODES or not kode:
         await query.edit_message_text(MENU_EXPIRED)
         return
-    text = await _opportunity_text(chat_id, kode, mode)
-    await edit_message(query, text, build_opportunity_keyboard(mode))
+    text, markup = await _opportunity_view(chat_id, kode, mode)
+    await edit_message(query, text, markup)
 
 
 async def atur_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

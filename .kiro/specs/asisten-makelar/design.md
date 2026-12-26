@@ -124,7 +124,8 @@ BI, atau eceran ke eceran. Harga produsen BI terlihat baru berganti sekitar tang
 bulan dan di antaranya nilai lama disalin ke tanggal baru, jadi tanggal yang sama tidak
 menjamin sama segar. Karena itu dipakai harga terbaru tiap daerah, harga yang baru berubah
 didahulukan, dan pencilan diukur terhadap harga yang segar. Pengaturan disimpan di satu tabel
-`user_settings`; jangkauan dipilih per provinsi. Tombol Hitung menunggu task 13.
+`user_settings`; jangkauan dipilih per provinsi. Kalkulator
+(`services/calculator.py`) menyimpan semua angkanya di `callback_data`, tanpa tabel atau sesi.
 
 Peringkat: untuk tiap komoditas ambil termurah dan termahal di daerah jangkauan setelah
 membuang pencilan terhadap median (R8.5), lalu urutkan menurut `persen`.

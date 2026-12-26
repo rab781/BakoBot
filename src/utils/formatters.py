@@ -18,6 +18,7 @@ from config.regions import PROVINCES, REGIONS
 from config.settings import WEB_URL
 from src.services.alerts import MAX_ALERTS
 from src.services.analytics import PriceChange, is_outlier, top_movers
+from src.services.calculator import Calculation
 from src.services.digest import DigestSection
 from src.services.opportunity import MODES, OpportunityResult
 from src.services.preferences import Preferences
@@ -304,8 +305,75 @@ def format_opportunity_message(
             "",
             "⚠️ Estimasi dari harga pantauan. Cek harga asli sebelum membeli.",
         ]
+    if result.peluang:
+        lines.append("Tombol 🧮: hitung untung peluang nomor itu, bisa diubah.")
     lines.append(f"Sumber: {DATA_SOURCES[buy]}")
     return "\n".join(lines).replace("\n\n\n", "\n\n")
+
+
+def format_calculator_usage(prefs: Preferences) -> str:
+    """Explain how to type a calculation."""
+    example = " (masih contoh)" if prefs.biaya_contoh else ""
+    return "\n".join(
+        [
+            "🧮 Hitung untung",
+            "",
+            "Ketik harga beli, harga jual, lalu jumlah:",
+            "/hitung 30000 45000 100",
+            "",
+            f"Ongkos {format_rupiah(prefs.ongkos)} dan susut "
+            f"{format_percent(prefs.susut)}{example} diambil dari /atur.",
+            "Untuk angka lain, tambahkan ongkos dan susut:",
+            "/hitung 30000 45000 100 2000 7,5",
+        ]
+    )
+
+
+def _signed_rupiah(value: float) -> str:
+    amount = round(value)
+    return ("−" if amount < 0 else "") + format_rupiah(abs(amount))
+
+
+def format_calculation_message(
+    calc: Calculation, commodity: dict[str, Any] | None
+) -> str:
+    """Show capital, net profit and the break-even price."""
+    unit = commodity["satuan"] if commodity else "kg"
+    amount = f"{calc.jumlah:,}".replace(",", ".")
+    lines = ["🧮 Hitung untung"]
+    if commodity and calc.kode_beli and calc.kode_jual:
+        lines += [
+            f"{get_emoji_for_commodity(commodity['nama'])} {commodity['nama']}",
+            f"{REGIONS[calc.kode_beli]} → {REGIONS[calc.kode_jual]}",
+        ]
+    if calc.untung > 0:
+        result = "✅ Untung bersih"
+    elif calc.untung < 0:
+        result = "🔻 Rugi bersih"
+    else:
+        result = "➖ Impas"
+    percent = format_percent(abs(calc.persen))
+    lines += [
+        "",
+        f"Beli {format_rupiah(calc.beli)}, jual {format_rupiah(calc.jual)} per {unit}",
+        f"Jumlah {amount} {unit}, ongkos {format_rupiah(calc.ongkos)}/{unit}, "
+        f"susut {format_percent(calc.susut)}",
+        "",
+        f"Modal: {format_rupiah(calc.modal * calc.jumlah)}",
+        f"{result}: {format_rupiah(abs(round(calc.untung * calc.jumlah)))} "
+        f"({percent} dari modal)",
+        f"Per {unit}: {_signed_rupiah(calc.untung)}",
+        f"Harga jual impas: {format_rupiah(calc.impas)}/{unit}",
+        "",
+    ]
+    if commodity:
+        lines.append("⚠️ Harga awal dari harga pantauan. Ganti dengan harga asli.")
+    susut = format_percent(calc.susut).removesuffix("%")
+    lines += [
+        "Tombol di bawah mengubah harga dan jumlah. Angka lain, ketik:",
+        f"/hitung {calc.beli} {calc.jual} {calc.jumlah} {calc.ongkos} {susut}",
+    ]
+    return "\n".join(lines)
 
 
 def _alert_name(alert: dict[str, Any]) -> str:

@@ -79,11 +79,6 @@ if [[ ! -f $DIR/.env ]]; then
   mv "$DIR/.env.tmp" "$DIR/.env"
   umask 022
 fi
-if ! grep -q '^WEB_URL=http' "$DIR/.env"; then
-  ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
-  sed -i '/^WEB_URL=/d' "$DIR/.env"
-  echo "WEB_URL=http://${ip:-localhost}" >>"$DIR/.env"
-fi
 chown root:"$RUN_USER" "$DIR/.env"
 chmod 640 "$DIR/.env"
 
@@ -114,6 +109,15 @@ else
   if command -v ufw >/dev/null && [[ $(ufw status) == 'Status: active'* ]]; then
     ufw allow 80/tcp >/dev/null
   fi
+  if ! grep -q '^WEB_URL=http' "$DIR/.env"; then
+    ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+    if [[ -z $ip || $ip =~ ^(10|127|192\.168|172\.(1[6-9]|2[0-9]|3[01])|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\. ]]; then
+      echo "IP publik server tidak terbaca. Isi WEB_URL=http://IP-PUBLIK di $DIR/.env,"
+      echo "lalu jalankan: sudo systemctl restart bakobot"
+    else
+      sed -i "s|^WEB_URL=.*|WEB_URL=http://$ip|" "$DIR/.env"
+    fi
+  fi
 fi
 
 say "Menyalakan bot"
@@ -126,7 +130,7 @@ if ! systemctl is-active -q bakobot; then
   journalctl -u bakobot -n 20 --no-pager
   die "bot tidak mau menyala. Lihat pesan di atas."
 fi
-[[ $web_ok -eq 0 ]] || printf '\nWeb: %s\n' "$(sed -n 's/^WEB_URL=//p' "$DIR/.env")"
+[[ $web_ok -eq 0 ]] || ! grep -q '^WEB_URL=http' "$DIR/.env" || printf '\nWeb: %s\n' "$(sed -n 's/^WEB_URL=//p' "$DIR/.env")"
 cat <<'TEXT'
 
 SELESAI. Bot sudah menyala dan akan hidup lagi sendiri setelah server restart.

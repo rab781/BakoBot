@@ -52,6 +52,7 @@ from src.services.preferences import (
 from src.utils.formatters import (
     format_comparison_message,
     format_harga_message,
+    format_movers_message,
     format_no_bi_data,
     format_opportunity_message,
     format_rupiah,
@@ -62,6 +63,9 @@ from src.utils.rate_limiter import RateLimiter
 from src.utils.visualizer import generate_price_chart
 
 MENU_EXPIRED = "⌛ Menu ini sudah kedaluwarsa. Kirim /cek atau /daerah lagi."
+
+# Callback prefix -> message; both share the period and price type buttons.
+REGION_VIEWS = {"cek": format_harga_message, "nt": format_movers_message}
 
 rate_limiter = RateLimiter(
     max_requests=USER_COMMAND_RATE_LIMIT, period_seconds=USER_COMMAND_RATE_PERIOD
@@ -164,6 +168,18 @@ async def _load_changes(kode_daerah: str, period_days: int) -> list[PriceChange]
 
 async def cek_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handle /cek command and send the latest prices of the user's region."""
+    await _send_region_prices(update, context, "cek")
+
+
+async def naikturun_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handle /naikturun: the commodities that moved most in the user's region."""
+    await _send_region_prices(update, context, "nt")
+
+
+async def _send_region_prices(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, view: str
+) -> None:
+    """Send stored prices of the user's region in one of the REGION_VIEWS."""
     if not update.message or not update.effective_chat:
         return
 
@@ -194,19 +210,21 @@ async def cek_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         )
         return
     await update.message.reply_text(
-        format_harga_message(kode, changes), reply_markup=build_cek_keyboard(1)
+        REGION_VIEWS[view](kode, changes),
+        reply_markup=build_cek_keyboard(1, prefix=view),
     )
 
 
 async def cek_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Change the comparison period or price type of a /cek message."""
+    """Change the period or price type of a /cek or /naikturun message."""
     query = update.callback_query
     if not query or not update.effective_chat:
         return
     await query.answer()
 
     # Buttons sent by earlier versions have no price type.
-    period, _, jenis = (query.data or "").removeprefix("cek:").partition(":")
+    view, _, choice = (query.data or "").partition(":")
+    period, _, jenis = choice.partition(":")
     jenis = jenis or "eceran"
     user = get_user_by_chat_id(update.effective_chat.id)
     kode = str(user["kode_daerah"]) if user else ""
@@ -220,12 +238,12 @@ async def cek_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
     changes = await asyncio.to_thread(region_changes, kode, int(period), jenis)
     if changes:
-        text = format_harga_message(kode, changes)
+        text = REGION_VIEWS[view](kode, changes)
     elif jenis == "eceran":
         text = MESSAGES["no_data"].format(daerah=REGIONS[kode])
     else:
         text = format_no_bi_data(kode, jenis)
-    await edit_message(query, text, build_cek_keyboard(int(period), jenis))
+    await edit_message(query, text, build_cek_keyboard(int(period), jenis, view))
 
 
 async def termurah_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

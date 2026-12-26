@@ -17,7 +17,7 @@ from config.bi_regions import BI_REGIONS
 from config.regions import PROVINCES, REGIONS
 from config.settings import WEB_URL
 from src.services.alerts import MAX_ALERTS
-from src.services.analytics import PriceChange, is_outlier
+from src.services.analytics import PriceChange, is_outlier, top_movers
 from src.services.opportunity import MODES, OpportunityResult
 from src.services.preferences import Preferences
 
@@ -75,6 +75,51 @@ def format_harga_message(kode_daerah: str, changes: list[PriceChange]) -> str:
         lines.append(f"Dibanding data {format_date(max(compared))}")
     lines.append(f"Sumber: {DATA_SOURCES[jenis]}. Harga pantauan, bukan harga tawar.")
     return "\n".join(lines)
+
+
+def format_movers_message(kode_daerah: str, changes: list[PriceChange]) -> str:
+    """List the commodities that rose and fell most in a region."""
+    jenis = changes[0].jenis
+    newest = max(change.tanggal for change in changes)
+    compared = [change for change in changes if change.tanggal_lama]
+    title = f"📈 Naik turun {PRICE_TYPE_LABELS[jenis].lower()} {REGIONS[kode_daerah]}"
+    source = f"Sumber: {DATA_SOURCES[jenis]}. Harga pantauan, bukan harga tawar."
+    if not compared:
+        return "\n".join(
+            [title, "", f"Data {format_date(newest)} belum ada pembandingnya.", source]
+        )
+
+    usual = max(change.tanggal_lama or "" for change in compared)
+    lines = [title, f"Data {format_date(newest)} dibanding {format_date(usual)}", ""]
+    rising, falling = top_movers(changes)
+    sections = [("Paling naik:", rising), ("Paling turun:", falling)]
+    if not rising and not falling:
+        sections = []
+        lines.append("Tidak ada harga yang berubah di antara kedua tanggal itu.")
+        if jenis != "eceran":
+            lines.append(
+                "Harga dari BI tidak berubah tiap hari. Coba periode lebih panjang."
+            )
+        lines.append("")
+    for heading, items in sections:
+        lines.append(heading if items else f"{heading} tidak ada")
+        for number, item in enumerate(items, 1):
+            emoji = get_emoji_for_commodity(item.komoditas)
+            price = f"{format_rupiah(item.harga)}/{item.satuan}"
+            lines.append(f"{number}. {emoji} {item.komoditas}")
+            lines.append(f"      {price}  {format_change(item)}")
+            if (item.tanggal, item.tanggal_lama) != (newest, usual):
+                lines.append(
+                    f"      (data {format_date(item.tanggal)} dibanding "
+                    f"{format_date(item.tanggal_lama or '')})"
+                )
+        lines.append("")
+
+    steady = sum(change.selisih == 0 for change in compared)
+    summary = f"{steady} dari {len(changes)} komoditas tetap"
+    if len(compared) < len(changes):
+        summary += f", {len(changes) - len(compared)} belum ada pembanding"
+    return "\n".join([*lines, summary + ".", source])
 
 
 def format_no_bi_data(kode_daerah: str, jenis: str) -> str:

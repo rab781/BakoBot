@@ -69,6 +69,16 @@ def region_changes(
     return sorted(changes, key=lambda change: change.komoditas)
 
 
+def top_movers(
+    changes: list[PriceChange], count: int = 5
+) -> tuple[list[PriceChange], list[PriceChange]]:
+    """Return the largest increases and the largest decreases in percent."""
+    moved = [(change.persen, change) for change in changes if change.persen]
+    rising = sorted((m for m in moved if m[0] > 0), key=lambda m: -m[0])
+    falling = sorted((m for m in moved if m[0] < 0), key=lambda m: m[0])
+    return [m[1] for m in rising[:count]], [m[1] for m in falling[:count]]
+
+
 def compare_regions(commodity_id: int) -> list[PriceChange]:
     """Return one commodity in every region on its newest date, cheapest first."""
     since = today_local() - timedelta(days=LOOKBACK_DAYS)

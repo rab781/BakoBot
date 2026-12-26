@@ -48,21 +48,23 @@ def build_region_keyboard(kode_provinsi: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(rows)
 
 
-def build_cek_keyboard(active: int, jenis: str = "eceran") -> InlineKeyboardMarkup:
-    """Build comparison period and price type buttons for /cek."""
+def build_cek_keyboard(
+    active: int, jenis: str = "eceran", prefix: str = "cek"
+) -> InlineKeyboardMarkup:
+    """Build comparison period and price type buttons for /cek and /naikturun."""
     return InlineKeyboardMarkup(
         [
             [
                 InlineKeyboardButton(
                     f"✓ {label}" if days == active else label,
-                    callback_data=f"cek:{days}:{jenis}",
+                    callback_data=f"{prefix}:{days}:{jenis}",
                 )
                 for days, label in PERIODS.items()
             ],
             [
                 InlineKeyboardButton(
                     f"✓ {label}" if kind == jenis else label,
-                    callback_data=f"cek:{active}:{kind}",
+                    callback_data=f"{prefix}:{active}:{kind}",
                 )
                 for kind, label in PRICE_TYPES.items()
             ],

@@ -64,6 +64,7 @@ baru secara otomatis. Tabel `price_history` lama tidak diubah.
 - `/termurah [komoditas]` untuk membandingkan harga se-Jawa.
 - `/peluang` untuk mencari daerah beli dan jual yang untung setelah ongkos dan susut.
 - `/atur` untuk ongkos, susut, dan provinsi jangkauan, misalnya `/atur ongkos 1750`.
+- `/naikturun` untuk 5 kenaikan dan 5 penurunan terbesar di daerah Anda.
 - `/alarm` untuk diberi tahu saat harga mencapai batas, misalnya
   `/alarm grosir cabai rawit merah di atas 70000`. Maksimal 10, dicek tiap pengambilan harga.
 - `/stop` untuk berhenti berlangganan, `/help` untuk bantuan.

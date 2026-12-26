@@ -33,6 +33,7 @@ from src.bot.handlers import (
     atur_command,
     cek_callback,
     cek_command,
+    naikturun_command,
     commodity_callback,
     daerah_command,
     error_handler,
@@ -56,6 +57,7 @@ async def post_init(app: Application) -> None:
         BotCommand("start", "Mulai menggunakan bot"),
         BotCommand("help", "Tampilkan bantuan"),
         BotCommand("cek", "Cek harga komoditas saat ini"),
+        BotCommand("naikturun", "Barang yang paling naik dan turun"),
         BotCommand("termurah", "Bandingkan harga antar daerah"),
         BotCommand("peluang", "Cari daerah beli dan jual yang untung"),
         BotCommand("atur", "Atur ongkos, susut, dan jangkauan"),
@@ -117,6 +119,7 @@ def build_application() -> Application:
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CommandHandler("help", help_command))
     app.add_handler(CommandHandler("cek", cek_command))
+    app.add_handler(CommandHandler("naikturun", naikturun_command))
     app.add_handler(CommandHandler("termurah", termurah_command))
     app.add_handler(CommandHandler("peluang", peluang_command))
     app.add_handler(CommandHandler("atur", atur_command))
@@ -125,7 +128,7 @@ def build_application() -> Application:
     app.add_handler(CommandHandler("stop", stop_command))
     app.add_handler(CallbackQueryHandler(province_callback, pattern="^prov:"))
     app.add_handler(CallbackQueryHandler(region_callback, pattern="^region:"))
-    app.add_handler(CallbackQueryHandler(cek_callback, pattern="^cek:"))
+    app.add_handler(CallbackQueryHandler(cek_callback, pattern="^(cek|nt):"))
     app.add_handler(CallbackQueryHandler(price_type_callback, pattern="^jns:"))
     app.add_handler(CallbackQueryHandler(peluang_callback, pattern="^pel:"))
     app.add_handler(CallbackQueryHandler(atur_callback, pattern="^atur:"))

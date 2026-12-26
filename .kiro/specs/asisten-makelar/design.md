@@ -19,6 +19,8 @@
 >   menunggu lintasan berikutnya. `/stop` tidak mematikan alarm.
 > - SP2KP mengumumkan batas 100 permintaan per menit. Bot dijeda 0,8 detik antar permintaan
 >   dan menunggu 60 detik setelah satu daerah gagal.
+> - `/naikturun` memakai alur dan tombol `/cek` (awalan callback `nt:`), dengan peringkat
+>   dari `top_movers`. "Kemarin" berarti data terakhir sebelumnya, dan tanggalnya ditulis.
 > - Web statis lewat nginx: bot menulis `public/harga.json` (30 tanggal terakhir) secara
 >   atomik setelah koleksi. Tidak ada server aplikasi, jadi web tidak menyentuh database.
 > - Kode Siskaperbapo (`siskaperbapo.py`, `parser.py`, `url_builder.py`) disimpan tetapi

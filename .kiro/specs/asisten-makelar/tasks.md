@@ -28,7 +28,7 @@
 ## Fase 3: Analisis
 - [ ] 8. Grafik tren 7/30/90 hari _R4.1–R4.4_
 - [ ] 9. Banding pasar dengan filter; arahkan `/termurah` ke sini _R5.1–R5.3_
-- [ ] 10. `/naikturun` _R6.1, R6.2_
+- [x] 10. `/naikturun` _R6.1, R6.2_
 
 ## Fase 4: Alat makelar
 - [x] 11. Pengaturan daerah jangkauan, ongkos, dan susut _R8.2, R8.3_

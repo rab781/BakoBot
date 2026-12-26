@@ -89,6 +89,14 @@ sudo bash /opt/bakobot/deploy/web-publik.sh
 
 Tambahkan `tutup` di akhir perintah itu untuk menutupnya lagi.
 
+Dengan domain sendiri di Cloudflare, pakai Cloudflare Tunnel. Buat tunnel di dashboard, arahkan
+route-nya ke `http://localhost:80`, lalu jalankan skrip ini dan tempel tokennya. Tunnel berjalan
+sebagai layanan `bakobot-tunnel`, terpisah dari `cloudflared` lain di komputer yang sama:
+
+```bash
+sudo bash /opt/bakobot/deploy/tunnel-cloudflare.sh
+```
+
 Di server dengan IP publik, siapa pun yang tahu alamatnya bisa membuka web ini. Untuk HTTPS dibutuhkan domain:
 arahkan domain ke IP server, isi `server_name` di `/etc/nginx/sites-available/bakobot`, lalu
 pasang certbot. Pembaruan tidak menimpa file itu.
